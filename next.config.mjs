@@ -4,11 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const withNextIntl = createNextIntlPlugin();
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 
+// Repo-local .env first; ../.env supports the visiobin-infra sibling layout.
 function loadRootEnv() {
-  const envPath = path.join(projectRoot, '.env');
-  if (!fs.existsSync(envPath)) return;
+  const envPath = [path.join(repoRoot, '.env'), path.join(repoRoot, '..', '.env')].find(fs.existsSync);
+  if (!envPath) return;
 
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
     const trimmed = line.trim();

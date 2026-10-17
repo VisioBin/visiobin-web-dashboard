@@ -65,3 +65,4 @@ desktop.ini
 /node_modules/
 /.next/
 /out/
+!.env.example
