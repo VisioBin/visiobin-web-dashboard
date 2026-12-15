@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { getDashboardSummary, listClassifications, WS_BASE } from "../services/api";
+import { getDashboardSummary, listClassifications, wsUrl } from "../services/api";
 import { POLL_DASHBOARD } from "../utils/constants";
 
 /**
@@ -161,7 +161,7 @@ export function useDashboard(token) {
     const interval = setInterval(fetchData, POLL_DASHBOARD);
 
     // WebSocket for Real-time
-    const ws = new WebSocket(WS_BASE);
+    const ws = new WebSocket(wsUrl(token));
 
     ws.onopen = () => setWsActive(true);
     ws.onclose = () => setWsActive(false);

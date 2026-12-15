@@ -4,6 +4,11 @@ const API_BASE = APP_CONFIG.apiBaseUrl;
 
 export const WS_BASE = API_BASE.replace("http", "ws").split("/api")[0] + "/ws";
 
+/** Backend authenticates WebSocket via ?token=, not the Authorization header. */
+export function wsUrl(token) {
+  return token ? `${WS_BASE}?token=${encodeURIComponent(token)}` : WS_BASE;
+}
+
 /**
  * Centralized API fetch with auth token injection.
  * Auto-retries once with refresh token on 401.
