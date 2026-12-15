@@ -28,11 +28,13 @@ export function AuthProvider({ children }) {
   });
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
+    // setTimeout, not rAF: requestAnimationFrame never fires in hidden
+    // tabs, which would leave the whole dashboard permanently blank.
+    const id = setTimeout(() => {
       setMounted(true);
       setIsCheckingAuth(false);
-    });
-    return () => cancelAnimationFrame(id);
+    }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   const login = useCallback(async (username, password) => {
