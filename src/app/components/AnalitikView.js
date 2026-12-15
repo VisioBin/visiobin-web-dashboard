@@ -69,6 +69,26 @@ export default React.memo(function AnalitikView() {
     return () => clearInterval(interval);
   }, [fetchAnalytics]);
 
+  // Download via Authorization header instead of ?token= in the URL
+  // (URLs leak into history/logs); the blob keeps the token out of them.
+  const handleExportCsv = async () => {
+    try {
+      const res = await fetch(`${APP_CONFIG.apiBaseUrl}/classifications/export`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`Export gagal (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "visiobin_report.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Export CSV error:", err);
+    }
+  };
+
   if (loading && !data) return <div style={{ padding: 40 }}><SkeletonChart /></div>;
   if (!data) return <EmptyState title="Belum ada data analitik" />;
 
@@ -107,7 +127,7 @@ export default React.memo(function AnalitikView() {
         <motion.button 
           whileHover={{ scale: 1.02 }} 
           whileTap={{ scale: 0.98 }}
-          onClick={() => window.open(`${APP_CONFIG.apiBaseUrl}/classifications/export?token=${token}`, "_blank")}
+          onClick={handleExportCsv}
           className="btn-primary" 
           style={{ padding: "12px 24px", height: "fit-content", display: "flex", alignItems: "center", gap: 10, whiteSpace: "nowrap" }}
         >

@@ -2,8 +2,6 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { useToast } from "../components/shared/Toast";
-import { wsUrl } from "../services/api";
-import { getReconnectDelay } from "../utils/reconnect.mjs";
 
 /**
  * Subscribes to WebSocket alert events and surfaces them as Toast notifications
@@ -14,9 +12,8 @@ import { getReconnectDelay } from "../utils/reconnect.mjs";
  * @param {boolean} [options.pushEnabled=true] - Enable Web Push Notification API
  * @param {number} [options.threshold=80] - Bin level % to auto-toast
  */
-export function useNotifications({ token, pushEnabled = true, threshold = 80 }) {
+export function useNotifications({ token, pushEnabled = true, threshold = 80, subscribeWs }) {
   const toast = useToast();
-  const wsRef = useRef(null);
   const notifiedRef = useRef(new Set());
 
   const requestPushPermission = useCallback(async () => {
@@ -44,30 +41,11 @@ export function useNotifications({ token, pushEnabled = true, threshold = 80 }) 
   // so we don't call it automatically in a useEffect anymore.
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !subscribeWs) return;
 
-    // Reconnect with exponential backoff: alert toasts must survive
-    // server restarts without a manual page reload.
-    let closed = false;
-    let reconnectTimer = null;
-    let attempts = 0;
-
-    const connect = () => {
-      const ws = new WebSocket(wsUrl(token));
-      wsRef.current = ws;
-
-      ws.onopen = () => { attempts = 0; };
-      ws.onclose = () => {
-        if (!closed) {
-          attempts++;
-          reconnectTimer = setTimeout(connect, getReconnectDelay(attempts));
-        }
-      };
-
-      ws.onmessage = (event) => {
+    // Alert events arrive via the shared hub socket (DashboardProvider).
+    return subscribeWs(({ event: evType, data }) => {
       try {
-        const msg = JSON.parse(event.data);
-        const { event: evType, data } = msg;
 
         // Alert events from backend
         if (evType === "alert_created" || evType === "bin_alert") {
@@ -122,21 +100,10 @@ export function useNotifications({ token, pushEnabled = true, threshold = 80 }) 
           }
         }
       } catch (err) {
-        // Silently ignore parse errors
+        // Silently ignore handler errors for malformed payloads
       }
-      };
-
-      ws.onerror = () => {};
-    };
-    connect();
-
-    return () => {
-      closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (wsRef.current) wsRef.current.close();
-      wsRef.current = null;
-    };
-  }, [token, threshold, toast, showPushNotification]);
+    });
+  }, [token, subscribeWs, threshold, toast, showPushNotification]);
 
   return {
     requestPushPermission,

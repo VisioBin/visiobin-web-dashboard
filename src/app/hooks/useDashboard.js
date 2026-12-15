@@ -1,16 +1,16 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { getDashboardSummary, listClassifications, wsUrl } from "../services/api";
+import { getDashboardSummary, listClassifications } from "../services/api";
 import { readRuntimeConfig } from "../utils/runtimeConfig.mjs";
 import { getBinLevel, normalizeSummaryBin } from "../utils/realDataTransforms.mjs";
-import { getReconnectDelay } from "../utils/reconnect.mjs";
+
 
 /**
  * Fetches dashboard summary + recent classifications from the real API.
  * Auto-polls every POLL_DASHBOARD ms.
  */
-export function useDashboard(token) {
+export function useDashboard(token, subscribeWs, hubWsActive) {
   const [summary, setSummary] = useState({
     total_processed: 0,
     organic: 0,
@@ -43,7 +43,7 @@ export function useDashboard(token) {
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [forecast, setForecast] = useState(null);
-  const [wsActive, setWsActive] = useState(false);
+  // wsActive comes from the shared hub in DashboardProvider.
   const visionTimeoutRef = useRef(null);
 
   const fetchData = useCallback(async () => {
@@ -172,30 +172,18 @@ export function useDashboard(token) {
       ? setInterval(() => { if (!document.hidden) fetchData(); }, runtimeCfg.pollDashboard * 1000)
       : null;
 
-    // WebSocket for Real-time, with exponential-backoff reconnect so a
-    // server restart or network blip does not kill live updates for the
-    // rest of the session (previously the socket died permanently).
-    let ws = null;
-    let reconnectTimer = null;
-    let attempts = 0;
-    let closed = false;
+    return () => {
+      clearTimeout(initialFetch);
+      if (interval) clearInterval(interval);
+      if (visionTimeoutRef.current) clearTimeout(visionTimeoutRef.current);
+    };
+  }, [token, fetchData]);
 
-    const connect = () => {
-      ws = new WebSocket(wsUrl(token));
-
-      ws.onopen = () => { attempts = 0; setWsActive(true); };
-      ws.onclose = () => {
-        setWsActive(false);
-        if (!closed) {
-          attempts++;
-          reconnectTimer = setTimeout(connect, getReconnectDelay(attempts));
-        }
-      };
-      ws.onerror = () => setWsActive(false);
-
-    ws.onmessage = (event) => {
-      try {
-        const { event: evType, data } = JSON.parse(event.data);
+  // Realtime events via the shared hub socket owned by DashboardProvider
+  // (one connection for dashboard + notifications + chat).
+  useEffect(() => {
+    if (!token || !subscribeWs) return;
+    return subscribeWs(({ event: evType, data }) => {
 
         if (evType === "telemetry_updated") {
           // Incrementally update summary or refetch
@@ -241,22 +229,8 @@ export function useDashboard(token) {
             inorganic: data.predicted_class === "inorganic" ? prev.inorganic + 1 : prev.inorganic,
           }));
         }
-      } catch (err) {
-        console.error("WS Message Error:", err);
-      }
-      };
-    };
-    connect();
-
-    return () => {
-      closed = true;
-      clearTimeout(initialFetch);
-      clearInterval(interval);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) ws.close();
-      if (visionTimeoutRef.current) clearTimeout(visionTimeoutRef.current);
-    };
-  }, [token, fetchData]);
+    });
+  }, [token, subscribeWs, fetchData]);
 
   return {
     summary,
@@ -267,7 +241,7 @@ export function useDashboard(token) {
     binLevelName,
     vision,
     forecast,
-    wsActive,
+    wsActive: Boolean(hubWsActive),
     bins: (summary.bin_statuses || []).map(normalizeSummaryBin),
     loading,
     error,

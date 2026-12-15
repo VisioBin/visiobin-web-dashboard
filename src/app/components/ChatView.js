@@ -7,13 +7,14 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../hooks/useAuth";
-import { listChatHistory, sendChatMessage, listUsers, wsUrl } from "../services/api";
-import { getReconnectDelay } from "../utils/reconnect.mjs";
+import { listChatHistory, sendChatMessage, listUsers } from "../services/api";
+import { useDashboardContext } from "../context/DashboardContext";
 import { useTranslations } from 'next-intl';
 
 export default function ChatView() {
   const t = useTranslations('chat');
   const { user, token } = useAuth();
+  const { subscribeWs } = useDashboardContext();
   const [messages, setMessages] = useState([]);
   const [members, setMembers] = useState([]);
   const [inputText, setInputText] = useState("");
@@ -64,26 +65,11 @@ export default function ChatView() {
   }, [fetchHistory]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !subscribeWs) return;
 
-    // Reconnect with exponential backoff instead of dying on first drop.
-    let ws = null;
-    let reconnectTimer = null;
-    let attempts = 0;
-    let closed = false;
-
-    const connect = () => {
-      ws = new WebSocket(wsUrl(token));
-      ws.onopen = () => { attempts = 0; };
-      ws.onclose = () => {
-        if (!closed) {
-          attempts++;
-          reconnectTimer = setTimeout(connect, getReconnectDelay(attempts));
-        }
-      };
-      ws.onmessage = (event) => {
+    // Chat events via the shared hub socket (DashboardProvider).
+    return subscribeWs(({ event: evType, data }) => {
       try {
-        const { event: evType, data } = JSON.parse(event.data);
         if (evType === "chat_message") {
           const isGeneralMsg = !data.recipient_id;
           const isForMe = data.recipient_id === user?.id;
@@ -102,16 +88,8 @@ export default function ChatView() {
       } catch (err) {
         console.error("WS error:", err);
       }
-      };
-    };
-    connect();
-
-    return () => {
-      closed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (ws) ws.close();
-    };
-  }, [token, selectedRecipient, user]);
+    });
+  }, [token, subscribeWs, selectedRecipient, user]);
 
   useEffect(() => {
     if (scrollRef.current) {

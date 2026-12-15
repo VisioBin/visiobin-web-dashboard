@@ -130,10 +130,12 @@ export default function DataManagementView() {
     }
   }, [token]);
 
+  /* eslint-disable react-hooks/exhaustive-deps -- fetch hanya saat ganti tabel; perubahan halaman ditangani effect berikutnya */
   useEffect(() => {
     const t = setTimeout(() => { setPage(1); fetchData(); }, 0);
     return () => clearTimeout(t);
   }, [activeTable]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   useEffect(() => {
     const t = setTimeout(() => { if (activeTab === 'browse') fetchData(); }, 0);
