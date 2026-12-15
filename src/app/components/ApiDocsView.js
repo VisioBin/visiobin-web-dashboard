@@ -24,23 +24,31 @@ const API_GROUPS = [
         desc: "Otentikasi pengguna untuk mendapatkan JWT Token yang valid selama 24 jam.",
         auth: "None",
         req: { username: "admin", password: "password123" },
-        res: { success: true, token: "eyJhbGciOiJIUzI1..." }
+        res: { success: true, data: { token: "eyJhbGciOiJIUzI1...", refresh_token: "eyJhbGciOiJIUzI1...", user: { id: "...", username: "admin", role: "admin" } } }
       },
       {
         method: "POST",
         path: "/auth/register",
-        desc: "Daftarkan akun baru ke sistem (Hanya dapat dilakukan oleh Admin/Manager).",
-        auth: "JWT (Admin)",
-        req: { username: "operator_01", password: "securepassword", role: "operator", full_name: "John Doe" },
-        res: { success: true, message: "User registered successfully" }
+        desc: "Daftarkan akun baru ke sistem. Akun hasil registrasi publik ber-role guest; role staff hanya diberikan admin.",
+        auth: "None",
+        req: { username: "user_01", email: "user@example.com", password: "SecurePass1", full_name: "John Doe" },
+        res: { success: true, data: { token: "eyJhbGciOiJIUzI1...", refresh_token: "eyJhbGciOiJIUzI1...", user: { id: "...", username: "user_01", role: "guest" } } }
       },
       {
         method: "POST",
-        path: "/auth/guest",
+        path: "/auth/guest-login",
         desc: "Akses tamu untuk monitoring publik dengan hak akses terbatas (view-only).",
         auth: "None",
         req: {},
-        res: { token: "guest_token_..." }
+        res: { success: true, data: { token: "guest_token_...", user: { id: "guest-...", role: "guest" } } }
+      },
+      {
+        method: "POST",
+        path: "/auth/refresh",
+        desc: "Tukar refresh token (7 hari) dengan access token baru.",
+        auth: "None (refresh_token di body)",
+        req: { refresh_token: "eyJhbGciOiJIUzI1..." },
+        res: { success: true, data: { token: "new_access_token...", refresh_token: "new_refresh_token..." } }
       }
     ]
   },
@@ -95,9 +103,10 @@ const API_GROUPS = [
         auth: "X-API-Key",
         req: {
           bin_id: "VBIN-01",
-          volume_organic_pct: 45.5,
-          volume_inorganic_pct: 20.0,
-          weight_kg: 2.5,
+          distance_organic_cm: 27.0,
+          distance_inorganic_cm: 40.0,
+          weight_organic_kg: 2.5,
+          weight_inorganic_kg: 1.0,
           gas_amonia_ppm: 12.0
         },
         res: { success: true, message: "Telemetry saved" }
@@ -128,7 +137,7 @@ const API_GROUPS = [
         path: "/bins",
         desc: "Dapatkan daftar semua unit stasiun VisioBin beserta status koneksinya.",
         auth: "JWT",
-        res: [{ id: "VBIN-01", name: "Stasiun PNJ", status: "online", volume_pct: 65 }]
+        res: { success: true, data: [{ id: "VBIN-01", name: "Stasiun PNJ", status: "active", latest_reading: { volume_organic_pct: 65, volume_inorganic_pct: 20 } }], page: 1, limit: 50, total: 1 }
       },
       {
         method: "GET",
@@ -173,14 +182,14 @@ const API_GROUPS = [
         path: "/dashboard/summary",
         desc: "Ringkasan statistik global untuk keperluan widget dashboard.",
         auth: "JWT",
-        res: { total_bins: 5, active_alerts: 2, total_weight_kg: 120.5 }
+        res: { total_bins: 5, active_bins: 5, unread_alerts: 2, total_co2: 12.5, total_compost: 8.0, bin_statuses: [], distribution: [{ name: "Organik", value: 120 }, { name: "Anorganik", value: 80 }] }
       },
       {
         method: "GET",
         path: "/alerts",
         desc: "Dapatkan daftar notifikasi sistem saat threshold terlewati.",
         auth: "JWT",
-        res: [{ id: 501, type: "FULL_BIN", message: "Unit VBIN-01 penuh!", created_at: "2026-05-04T21:00:00Z" }]
+        res: { success: true, data: [{ id: 501, bin_id: "VBIN-01", alert_type: "volume_critical_organik", message: "Unit VBIN-01 penuh!", severity: "critical", is_read: false, created_at: "2026-05-04T21:00:00Z" }], page: 1, limit: 20, total: 1 }
       },
       {
         method: "PUT",
@@ -202,21 +211,21 @@ const API_GROUPS = [
         path: "/telemetry",
         desc: "Ambil seluruh riwayat pembacaan sensor mentah dengan pagination.",
         auth: "JWT",
-        res: { success: true, data: [{ bin_id: "VBIN-01", volume_organic_pct: 45 }] }
+        res: { success: true, data: [{ bin_id: "VBIN-01", volume_organic_pct: 45 }], page: 1, limit: 50, total: 1 }
       },
       {
         method: "GET",
         path: "/bins/{id}/forecast",
         desc: "Prediksi sisa waktu hingga bin penuh berdasarkan tren pengisian 24 jam terakhir.",
         auth: "JWT",
-        res: { hours_until_full: 4.5, estimated_full_at: "2026-05-05T01:30:00Z" }
+        res: { success: true, data: { bin_id: "VBIN-01", hours_until_full_organic: 4.5, hours_until_full_inorganic: null, estimated_full_organic: "2026-05-05T01:30:00Z", estimated_full_inorganic: null } }
       },
       {
         method: "GET",
         path: "/bins/{id}/history",
         desc: "Ambil data historis sensor spesifik untuk unit tertentu.",
         auth: "JWT",
-        res: [{ timestamp: "2026-05-04T20:00:00Z", volume_organic_pct: 45 }]
+        res: { success: true, data: [{ recorded_at: "2026-05-04T20:00:00Z", volume_organic_pct: 45, volume_inorganic_pct: 20 }] }
       },
       {
         method: "GET",
