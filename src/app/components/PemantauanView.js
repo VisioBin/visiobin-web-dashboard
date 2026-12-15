@@ -53,7 +53,7 @@ export default function PemantauanView() {
   const [tempUrl, setTempUrl] = useState(streamUrl);
 
   const streams = streamUrl
-    ? [{ id: 'CAM-01', zone: 'Raspberry Pi Camera', fps: 30, latency: 'live', status: 'online' }]
+    ? [{ id: 'CAM-01', fps: 30, latency: 'live', status: 'online' }]
     : [];
   const activeStreams = streams.filter(s => s.status !== 'offline');
   const allOffline = activeStreams.length === 0;
@@ -267,7 +267,6 @@ export default function PemantauanView() {
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                                 <div>
                                   <div style={{ fontSize: 10, color: 'var(--brand-organic)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 2 }}>{s.id}</div>
-                                  <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--stream-text)' }}>{s.zone}</div>
                                 </div>
                                 <div style={{ textAlign: 'right' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--stream-text)', opacity: 0.85 }}>
