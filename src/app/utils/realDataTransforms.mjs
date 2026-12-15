@@ -6,11 +6,15 @@ function toNumber(value) {
 function formatDateKey(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Tanggal tidak valid";
-  return [
-    String(date.getUTCDate()).padStart(2, "0"),
-    String(date.getUTCMonth() + 1).padStart(2, "0"),
-    date.getUTCFullYear(),
-  ].join("/");
+  // Day boundaries follow the operations timezone (Asia/Jakarta), matching
+  // the backend's AT TIME ZONE grouping — UTC would shift early-morning
+  // WIB events into the previous day.
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
 }
 
 export function mapVolumeHistory(points = []) {

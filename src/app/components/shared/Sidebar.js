@@ -17,7 +17,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
   const t = useTranslations('common');
   const td = useTranslations('dashboard');
   const pathname = usePathname();
-  const { summary, logs, dashError, unreadCount, binLevel, searchQuery, setSearchQuery } = useDashboardContext();
+  const { summary, logs, dashError, unreadCount, binLevel, binLevelName, searchQuery, setSearchQuery } = useDashboardContext();
   
   const [isCollapsed, setIsCollapsed] = React.useState(false);
   React.useEffect(() => {
@@ -303,9 +303,9 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
             <span style={{ color: "var(--text-muted)" }}>{t('telemetry')}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 4, color: statusColor, fontWeight: 500 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 4, color: statusColor, fontWeight: 500 }} title={binLevelName || undefined}>
               <div style={{ width: 6, height: 6, borderRadius: "50%", background: statusColor }} />
-              {hasTelemetry ? `${binLevel}%` : t(systemState.messageKey)}
+              {hasTelemetry ? `${binLevel}%${binLevelName ? ` · ${binLevelName}` : ""}` : t(systemState.messageKey)}
             </span>
           </div>
         </div>

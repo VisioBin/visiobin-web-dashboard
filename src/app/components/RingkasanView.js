@@ -418,6 +418,7 @@ export default React.memo(function RingkasanView({
   binLevel,
   binLevelOrg,
   binLevelInorg,
+  binLevelName,
   vision,
   logs,
   forecast,
@@ -800,6 +801,9 @@ export default React.memo(function RingkasanView({
               }}
             />
           </div>
+          {binLevelName && (
+            <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-muted)' }}>{binLevelName}</div>
+          )}
         </motion.div>
 
         <motion.div

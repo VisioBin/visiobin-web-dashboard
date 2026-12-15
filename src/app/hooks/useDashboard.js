@@ -31,6 +31,7 @@ export function useDashboard(token) {
   const [binLevel, setBinLevel] = useState(0);
   const [binLevelOrg, setBinLevelOrg] = useState(0);
   const [binLevelInorg, setBinLevelInorg] = useState(0);
+  const [binLevelName, setBinLevelName] = useState("");
   const [vision, setVision] = useState({
     state: "scanning",
     label: "",
@@ -72,13 +73,23 @@ export function useDashboard(token) {
           processing_history: s.processing_history || [],
         });
 
-        // Calculate bin level from first bin
+        // Headline bin level = worst bin (fullest compartment), labelled by
+        // name — previously this silently showed only the first bin.
         if (s.bin_statuses?.length > 0) {
-          const b = s.bin_statuses[0];
+          let b = s.bin_statuses[0];
+          let worstLvl = getBinLevel(b);
+          for (const cand of s.bin_statuses) {
+            const lvl = getBinLevel(cand);
+            if (lvl > worstLvl) {
+              worstLvl = lvl;
+              b = cand;
+            }
+          }
           const orgLvl = b.volume_organic_pct || 0;
           const inorgLvl = b.volume_inorganic_pct || 0;
 
-          setBinLevel(getBinLevel(b));
+          setBinLevel(worstLvl);
+          setBinLevelName(b.bin_name || "");
           setBinLevelOrg(Math.round(orgLvl));
           setBinLevelInorg(Math.round(inorgLvl));
 
@@ -231,6 +242,7 @@ export function useDashboard(token) {
     binLevel,
     binLevelOrg,
     binLevelInorg,
+    binLevelName,
     vision,
     forecast,
     wsActive,
