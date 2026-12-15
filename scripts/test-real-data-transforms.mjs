@@ -73,6 +73,14 @@ assert.deepEqual(groupClassificationsByDay(logs), [
   { tgl: "26/05/2026", organik: 1, anorganik: 1, total: 2, avgAccuracy: 86 },
 ]);
 
+// Day grouping follows Asia/Jakarta: 17:30Z is 00:30 WIB the NEXT day.
+assert.deepEqual(
+  groupClassificationsByDay([
+    { predicted_class: "organic", confidence: 0.5, classified_at: "2026-05-25T17:30:00Z" },
+  ]),
+  [{ tgl: "26/05/2026", organik: 1, anorganik: 0, total: 1, avgAccuracy: 50 }],
+);
+
 assert.equal(hasClassificationData({ distribution: [{ name: "Organik", value: 0 }] }, []), false);
 assert.equal(hasClassificationData({ distribution: [{ name: "Organik", value: 1 }] }, []), true);
 assert.equal(hasClassificationData({}, logs), true);

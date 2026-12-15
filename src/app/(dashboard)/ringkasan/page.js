@@ -11,6 +11,7 @@ export default function RingkasanPage() {
     binLevel,
     binLevelOrg,
     binLevelInorg,
+    binLevelName,
     vision,
     logs,
     forecast,
@@ -35,6 +36,7 @@ export default function RingkasanPage() {
         binLevel={binLevel}
         binLevelOrg={binLevelOrg}
         binLevelInorg={binLevelInorg}
+        binLevelName={binLevelName}
         vision={vision}
         logs={logs}
         forecast={forecast}
