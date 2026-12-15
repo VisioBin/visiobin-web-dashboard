@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { getDashboardSummary, listClassifications, wsUrl } from "../services/api";
 import { POLL_DASHBOARD } from "../utils/constants";
-import { normalizeSummaryBin } from "../utils/realDataTransforms.mjs";
+import { getBinLevel, normalizeSummaryBin } from "../utils/realDataTransforms.mjs";
 
 /**
  * Fetches dashboard summary + recent classifications from the real API.
@@ -77,12 +77,8 @@ export function useDashboard(token) {
           const b = s.bin_statuses[0];
           const orgLvl = b.volume_organic_pct || 0;
           const inorgLvl = b.volume_inorganic_pct || 0;
-          const lvl =
-            b.volume_pct ??
-            b.volume_total_pct ??
-            (orgLvl + inorgLvl) / 2;
-          
-          setBinLevel(Math.round(lvl));
+
+          setBinLevel(getBinLevel(b));
           setBinLevelOrg(Math.round(orgLvl));
           setBinLevelInorg(Math.round(inorgLvl));
 

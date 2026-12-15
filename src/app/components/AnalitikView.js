@@ -8,11 +8,11 @@ import {
 } from "recharts";
 import { motion } from "framer-motion";
 import { useAuth } from "../hooks/useAuth";
-import { listClassifications } from "../services/api";
+import { listClassifications, getDashboardSummary } from "../services/api";
 import { APP_CONFIG } from "../config/appConfig";
 import { SkeletonChart } from "./shared/Skeleton";
 import EmptyState from "./shared/EmptyState";
-import { groupClassificationsByDay } from "../utils/realDataTransforms.mjs";
+import { averageConfidence, averageInferenceMs, groupClassificationsByDay } from "../utils/realDataTransforms.mjs";
 
 export default React.memo(function AnalitikView() {
   const { token } = useAuth();
@@ -22,9 +22,16 @@ export default React.memo(function AnalitikView() {
   const fetchAnalytics = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await listClassifications(token, { limit: 100 });
+      const [res, summaryRes] = await Promise.all([
+        listClassifications(token, { limit: 100 }),
+        getDashboardSummary(token).catch(() => null),
+      ]);
       if (res.success) {
         const logs = res.data || [];
+        // All-time totals come from the API (paginated total + summary
+        // distribution); counts derived from this 100-row page are samples.
+        const dist = summaryRes?.success ? summaryRes.data.distribution || [] : [];
+        const distValue = (name) => dist.find((d) => d.name === name)?.value;
         const trend = logs.slice(0, 20).reverse().map(l => ({
           time: new Date(l.classified_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
           confidence: +(l.confidence * 100).toFixed(1),
@@ -41,11 +48,11 @@ export default React.memo(function AnalitikView() {
             acc: row.avgAccuracy,
           })),
           summary: {
-            total: logs.length,
-            organic: totalOrg,
-            inorganic: totalInorg,
-            avg_confidence: logs.length > 0 ? +(logs.reduce((acc, l) => acc + l.confidence, 0) / logs.length * 100).toFixed(1) : 0,
-            avg_inference: logs.length > 0 ? Math.round(logs.reduce((acc, l) => acc + l.inference_time_ms, 0) / logs.length) : 0
+            total: res.total ?? logs.length,
+            organic: distValue("Organik") ?? totalOrg,
+            inorganic: distValue("Anorganik") ?? totalInorg,
+            avg_confidence: averageConfidence(logs),
+            avg_inference: averageInferenceMs(logs)
           }
         });
       }
