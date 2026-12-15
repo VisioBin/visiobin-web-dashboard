@@ -4,60 +4,7 @@ import { motion } from "framer-motion";
 import { Settings2, Wifi, Bell, Clock, Database, Cpu, Save, RotateCcw, Loader2, AlertTriangle } from "lucide-react";
 import { useToast } from "./shared/Toast";
 import { APP_CONFIG } from "../config/appConfig";
-
-const DEFAULT_CONFIG = {
-  apiUrl: APP_CONFIG.apiBaseUrl,
-  pollDashboard: 5,
-  pollAlerts: 8,
-  pollBins: 10,
-  binWarningPct: 60,
-  binCriticalPct: 80,
-  gasWarningPpm: 30,
-  gasCriticalPpm: 80,
-  enableBrowserNotif: false,
-  enableSoundAlert: false,
-  autoRefresh: true,
-};
-
-export default function ConfigView() {
-  const toast = useToast();
-  const [config, setConfig] = useState(() => {
-    try {
-      const stored = localStorage.getItem("visiobin_config");
-      return stored ? { ...DEFAULT_CONFIG, ...JSON.parse(stored) } : DEFAULT_CONFIG;
-    } catch { return DEFAULT_CONFIG; }
-  });
-  const [saved, setSaved] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const update = (key, value) => {
-    setConfig(prev => ({ ...prev, [key]: value }));
-    setSaved(false);
-  };
-
-  const save = async () => {
-    setIsSaving(true);
-    // Simulating API call/delay
-    await new Promise(r => setTimeout(r, 800));
-    
-    try {
-      localStorage.setItem("visiobin_config", JSON.stringify(config));
-      setSaved(true);
-      toast.success("Berhasil", "Konfigurasi berhasil disimpan!");
-      setTimeout(() => setSaved(false), 3000);
-    } catch (e) {
-      toast.error("Gagal", "Gagal menyimpan konfigurasi");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const reset = () => {
-    setConfig(DEFAULT_CONFIG);
-    localStorage.removeItem("visiobin_config");
-    setSaved(false);
-    toast.info("Info", "Konfigurasi direset ke default");
-  };
+import { DEFAULT_RUNTIME_CONFIG, mergeRuntimeConfig } from "../utils/runtimeConfig.mjs";
 
   const InputRow = ({ icon: Icon, label, desc, children }) => (
     <div style={{
@@ -104,6 +51,47 @@ export default function ConfigView() {
     </button>
   );
 
+export default function ConfigView() {
+  const toast = useToast();
+  const [config, setConfig] = useState(() => {
+    try {
+      const stored = localStorage.getItem("visiobin_config");
+      return mergeRuntimeConfig(stored ? JSON.parse(stored) : null);
+    } catch { return { ...DEFAULT_RUNTIME_CONFIG }; }
+  });
+  const [saved, setSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const update = (key, value) => {
+    setConfig(prev => ({ ...prev, [key]: value }));
+    setSaved(false);
+  };
+
+  const save = async () => {
+    setIsSaving(true);
+    // Simulating API call/delay
+    await new Promise(r => setTimeout(r, 800));
+    
+    try {
+      localStorage.setItem("visiobin_config", JSON.stringify(config));
+      setSaved(true);
+      toast.success("Berhasil", "Konfigurasi berhasil disimpan!");
+      setTimeout(() => setSaved(false), 3000);
+    } catch (e) {
+      toast.error("Gagal", "Gagal menyimpan konfigurasi");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const reset = () => {
+    setConfig({ ...DEFAULT_RUNTIME_CONFIG });
+    localStorage.removeItem("visiobin_config");
+    setSaved(false);
+    toast.info("Info", "Konfigurasi direset ke default");
+  };
+
+
   return (
     <motion.div
       initial="hidden"
@@ -116,12 +104,11 @@ export default function ConfigView() {
       <motion.div variants={{ hidden: { opacity: 0, y: 15 }, visible: { opacity: 1, y: 0 } }} className="card" style={{ marginBottom: 24 }}>
         <div className="card-title"><Wifi size={16} /> Koneksi API</div>
         <div style={{ marginTop: 8 }}>
-          <InputRow icon={Database} label="API Base URL" desc="Endpoint backend VisioBin">
-            <input type="text" value={config.apiUrl}
-              onChange={e => update("apiUrl", e.target.value)}
+          <InputRow icon={Database} label="API Base URL" desc="Dari env build (NEXT_PUBLIC_API_URL) — ubah lewat .env dan build ulang, tidak bisa diubah di sini">
+            <input type="text" value={APP_CONFIG.apiBaseUrl} readOnly
               style={{
                 width: 280, padding: "6px 12px", background: "var(--bg-page)",
-                border: "1px solid var(--border-color)", borderRadius: 6, color: "var(--text-main)",
+                border: "1px solid var(--border-color)", borderRadius: 6, color: "var(--text-muted)",
                 fontSize: 13, outline: "none", fontFamily: "JetBrains Mono, monospace",
               }}
             />
@@ -158,12 +145,9 @@ export default function ConfigView() {
           <InputRow icon={Settings2} label="Volume Kritis" desc="Warna merah saat melebihi">
             <NumInput value={config.binCriticalPct} onChange={v => update("binCriticalPct", v)} unit="%" max={100} />
           </InputRow>
-          <InputRow icon={Settings2} label="Gas Peringatan" desc="Alert gas amonia">
-            <NumInput value={config.gasWarningPpm} onChange={v => update("gasWarningPpm", v)} unit="ppm" max={500} />
-          </InputRow>
-          <InputRow icon={Settings2} label="Gas Kritis" desc="Alert kritis gas amonia">
-            <NumInput value={config.gasCriticalPpm} onChange={v => update("gasCriticalPpm", v)} unit="ppm" max={500} />
-          </InputRow>
+          <div style={{ padding: "10px 0", fontSize: 12, color: "var(--text-muted)" }}>
+            Threshold gas amonia ditentukan backend (peringatan 25 ppm, kritis 50 ppm) dan tidak diatur dari sini.
+          </div>
         </div>
       </motion.div>
 
@@ -174,11 +158,15 @@ export default function ConfigView() {
           <InputRow icon={Bell} label="Notifikasi Browser" desc="Push notification saat alert kritis">
             <Toggle value={config.enableBrowserNotif} onChange={v => update("enableBrowserNotif", v)} />
           </InputRow>
-          <InputRow icon={Bell} label="Suara Alert" desc="Bunyi saat ada peringatan baru">
-            <Toggle value={config.enableSoundAlert} onChange={v => update("enableSoundAlert", v)} />
-          </InputRow>
+          <div style={{ padding: "10px 0", fontSize: 12, color: "var(--text-muted)" }}>
+            Suara alert belum tersedia.
+          </div>
         </div>
       </motion.div>
+
+      <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 12 }}>
+        Perubahan interval polling, threshold, dan notifikasi browser berlaku setelah halaman dimuat ulang.
+      </div>
 
       {/* Actions */}
       <motion.div variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }} style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>

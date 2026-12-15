@@ -17,6 +17,7 @@ import {
 } from "../src/app/utils/realDataTransforms.mjs";
 import { TOKEN_STORAGE_KEY, parseJsonOrNull } from "../src/app/utils/session.mjs";
 import { getReconnectDelay } from "../src/app/utils/reconnect.mjs";
+import { DEFAULT_RUNTIME_CONFIG, mergeRuntimeConfig } from "../src/app/utils/runtimeConfig.mjs";
 
 assert.deepEqual(mapVolumeHistory([]), []);
 assert.deepEqual(
@@ -164,5 +165,16 @@ assert.equal(getReconnectDelay(2), 2000);
 assert.equal(getReconnectDelay(3), 4000);
 assert.equal(getReconnectDelay(10), 30000);
 assert.equal(getReconnectDelay(0), 1000);
+
+// Runtime config (wired Config page): stored values override defaults,
+// invalid values fall back, percentages clamp.
+assert.deepEqual(mergeRuntimeConfig(null), DEFAULT_RUNTIME_CONFIG);
+assert.equal(mergeRuntimeConfig({ pollDashboard: 30 }).pollDashboard, 30);
+assert.equal(mergeRuntimeConfig({ pollDashboard: "x" }).pollDashboard, DEFAULT_RUNTIME_CONFIG.pollDashboard);
+assert.equal(mergeRuntimeConfig({ pollDashboard: -5 }).pollDashboard, DEFAULT_RUNTIME_CONFIG.pollDashboard);
+assert.equal(mergeRuntimeConfig({ binWarningPct: 150 }).binWarningPct, 100);
+assert.equal(mergeRuntimeConfig({ autoRefresh: false }).autoRefresh, false);
+assert.equal(mergeRuntimeConfig({ autoRefresh: "yes" }).autoRefresh, DEFAULT_RUNTIME_CONFIG.autoRefresh);
+assert.equal(mergeRuntimeConfig("garbage").pollAlerts, DEFAULT_RUNTIME_CONFIG.pollAlerts);
 
 console.log("realDataTransforms checks passed");

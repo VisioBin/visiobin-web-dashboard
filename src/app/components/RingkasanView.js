@@ -25,6 +25,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { APP_CONFIG } from '../config/appConfig';
 import EmptyState, { ErrorState } from "./shared/EmptyState";
 import DataFreshness from "./shared/DataFreshness";
+import LiveCameraImg from "./shared/LiveCameraImg";
 
 const DEFAULT_WIDGET_ORDER = ['insight', 'kpi', 'ops_mode', 'vision_reservoir', 'history_distribution', 'daily_activity'];
 const DEFAULT_VISIBLE_WIDGETS = {
@@ -929,8 +930,7 @@ export default React.memo(function RingkasanView({
             <div style={{ width: 8, height: 8, background: vision.state === 'locked' ? 'var(--brand-organic)' : 'var(--text-muted)', borderRadius: '50%' }} />
           </div>
           <div className="scanner-container" style={{ height: 320 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <LiveCameraImg
               src={APP_CONFIG.cameraStreamUrl}
               alt="Live Camera"
               style={{
@@ -941,7 +941,6 @@ export default React.memo(function RingkasanView({
                 top: 0,
                 left: 0,
               }}
-              onError={(e) => { e.target.style.display = 'none'; }}
             />
             {vision.state === 'scanning' && <div className="scan-laser" />}
             <AnimatePresence>
@@ -1548,12 +1547,10 @@ export default React.memo(function RingkasanView({
                     />
 
                     {/* Camera snapshot */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <LiveCameraImg
                       src={APP_CONFIG.cameraStreamUrl}
                       alt="Tangkapan Kamera"
                       style={{ width: '100%', height: '100%', objectFit: 'cover', zIndex: 1, opacity: 0.85 }}
-                      onError={(e) => { e.target.style.display = 'none'; }}
                     />
                     
                     {/* Viewfinder corner brackets */}

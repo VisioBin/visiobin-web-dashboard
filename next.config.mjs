@@ -37,6 +37,35 @@ const nextConfig = {
     NEXT_PUBLIC_API_URL: requiredEnv("NEXT_PUBLIC_API_URL"),
     NEXT_PUBLIC_CAMERA_STREAM_URL: requiredEnv("CAMERA_STREAM_URL"),
   },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            // img/connect stay broad on scheme: the camera MJPEG stream and
+            // API/WS endpoints live on LAN IPs configured via env.
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob: http: https:",
+              "connect-src 'self' http: https: ws: wss:",
+              "font-src 'self' data:",
+              "frame-ancestors 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+              "object-src 'none'",
+            ].join("; "),
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

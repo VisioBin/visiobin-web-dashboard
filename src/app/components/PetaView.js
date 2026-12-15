@@ -52,6 +52,7 @@ export default function PetaView({ bins }) {
   const { searchQuery, setSearchQuery } = useDashboardContext();
   const [activeBin, setActiveBin] = useState(null);
   const [isMounted, setIsMounted] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [LeafletComponents, setLeafletComponents] = useState(null);
   const [activeFilter, setActiveFilter] = useState("all");
   const [showHeatmap, setShowHeatmap] = useState(false);
@@ -77,19 +78,25 @@ export default function PetaView({ bins }) {
 
   useEffect(() => {
     const loadLeaflet = async () => {
-      const L = await import("leaflet");
-      await import("leaflet/dist/leaflet.css");
+      try {
+        const L = await import("leaflet");
+        await import("leaflet/dist/leaflet.css");
 
-      delete L.Icon.Default.prototype._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-        shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-      });
+        delete L.Icon.Default.prototype._getIconUrl;
+        L.Icon.Default.mergeOptions({
+          iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+          shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+        });
 
-      const { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } = await import("react-leaflet");
+        const { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } = await import("react-leaflet");
 
-      setLeafletComponents({ L, MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents });
-      setIsMounted(true);
+        setLeafletComponents({ L, MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents });
+        setIsMounted(true);
+      } catch (err) {
+        // Offline LAN without CDN access must show an error, not spin forever.
+        console.error("Leaflet load failed:", err);
+        setLoadError(true);
+      }
     };
 
     loadLeaflet();
@@ -317,6 +324,16 @@ export default function PetaView({ bins }) {
   const mapCenter = activeBin
     ? [activeBin.latitude || DEFAULT_CENTER[0], activeBin.longitude || DEFAULT_CENTER[1]]
     : DEFAULT_CENTER;
+
+  if (loadError) {
+    return (
+      <div className="map-loading">
+        <div className="map-loading-content">
+          <div className="map-loading-text">Peta gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.</div>
+        </div>
+      </div>
+    );
+  }
 
   // Loading state
   if (!isMounted || !LeafletComponents) {

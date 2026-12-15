@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Video, Wifi, AlertTriangle, Clock3, VideoOff, RefreshCw, Settings2, Activity } from 'lucide-react';
 import { useDashboardContext } from '../context/DashboardContext';
 import EmptyState from './shared/EmptyState';
+import LiveCameraImg from './shared/LiveCameraImg';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslations, useLocale } from 'next-intl';
 import { APP_CONFIG } from '../config/appConfig';
@@ -235,9 +236,7 @@ export default function PemantauanView() {
                       >
                         {s.status !== 'offline' && (
                           <>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img 
-                              key={streamUrl}
+                            <LiveCameraImg
                               src={streamUrl}
                               alt={`${s.zone} Live Camera`}
                               style={{
@@ -248,7 +247,6 @@ export default function PemantauanView() {
                                 opacity: 1,
                                 filter: 'contrast(1.05) brightness(1)'
                               }}
-                              onError={(e) => { e.target.style.display = 'none'; }}
                             />
                             
                             <div className="live-feed-scan" style={{ opacity: 0.3 }} />

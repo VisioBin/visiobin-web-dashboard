@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { listBins, getBin, getSensorHistory, getForecast } from "../services/api";
-import { POLL_BINS } from "../utils/constants";
+import { readRuntimeConfig } from "../utils/runtimeConfig.mjs";
 
 /**
  * Fetches all bins and optionally a selected bin's details, sensor history, and forecast.
@@ -69,9 +69,12 @@ export function useBins(token) {
 
   useEffect(() => {
     if (!token) return;
-    fetchBins();
-    const interval = setInterval(fetchBins, POLL_BINS);
-    return () => clearInterval(interval);
+    const initial = setTimeout(() => { fetchBins(); }, 0);
+    const runtimeCfg = readRuntimeConfig();
+    const interval = runtimeCfg.autoRefresh
+      ? setInterval(() => { if (!document.hidden) fetchBins(); }, runtimeCfg.pollBins * 1000)
+      : null;
+    return () => { clearTimeout(initial); if (interval) clearInterval(interval); };
   }, [token, fetchBins]);
 
   return {

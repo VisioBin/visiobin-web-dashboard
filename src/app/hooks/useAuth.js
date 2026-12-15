@@ -8,25 +8,31 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [mounted, setMounted] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-  const [token, setToken] = useState("");
-  const [user, setUser] = useState(null);
+  // Hydrate auth state lazily from localStorage instead of a mount effect
+  // (the layout renders null until mounted, so there is no SSR mismatch).
+  const [isAuthenticated, setIsAuthenticated] = useState(() =>
+    typeof window !== "undefined" &&
+    window.localStorage.getItem("visiobin_auth") === "true" &&
+    !!window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  );
+  const [isCheckingAuth, setIsCheckingAuth] = useState(false);
+  const [token, setToken] = useState(() =>
+    typeof window === "undefined" ? "" : window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+  );
+  const [user, setUser] = useState(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const storedUser = window.localStorage.getItem("visiobin_user");
+      return storedUser ? JSON.parse(storedUser) : null;
+    } catch { return null; }
+  });
 
   useEffect(() => {
-    setMounted(true);
-    const storedAuth = window.localStorage.getItem("visiobin_auth");
-    const storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
-    const storedUser = window.localStorage.getItem("visiobin_user");
-
-    if (storedAuth === "true" && storedToken) {
-      setIsAuthenticated(true);
-      setToken(storedToken);
-      if (storedUser) {
-        try { setUser(JSON.parse(storedUser)); } catch {}
-      }
-    }
-    setIsCheckingAuth(false);
+    const id = requestAnimationFrame(() => {
+      setMounted(true);
+      setIsCheckingAuth(false);
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
 
   const login = useCallback(async (username, password) => {

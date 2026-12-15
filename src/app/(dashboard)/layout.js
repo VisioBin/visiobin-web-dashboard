@@ -13,15 +13,15 @@ import CommandPalette from "../components/shared/CommandPalette";
 export default function DashboardLayout({ children }) {
   const { mounted, isAuthenticated, isCheckingAuth, logout, user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState(() =>
+    typeof window === "undefined" ? "dark" : localStorage.getItem("visiobin-theme") || "dark"
+  );
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("visiobin-theme") || "dark";
-    setTheme(savedTheme);
-    document.body.classList.toggle("light-mode", savedTheme === "light");
-  }, []);
+    document.body.classList.toggle("light-mode", theme === "light");
+  }, [theme]);
 
   const toggleTheme = () => {
     const newTheme = theme === "dark" ? "light" : "dark";
@@ -37,10 +37,13 @@ export default function DashboardLayout({ children }) {
     }
   }, [mounted, isCheckingAuth, isAuthenticated, router]);
 
-  // Close mobile sidebar on path change
-  useEffect(() => {
+  // Close mobile sidebar on path change (adjust state during render —
+  // the React-documented alternative to a synchronous setState effect)
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setSidebarOpen(false);
-  }, [pathname]);
+  }
 
   if (!mounted || isCheckingAuth) return null;
   if (!isAuthenticated) return null;

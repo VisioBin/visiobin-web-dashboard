@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { listAlerts, markAlertRead as apiMarkRead } from "../services/api";
-import { POLL_ALERTS } from "../utils/constants";
+import { readRuntimeConfig } from "../utils/runtimeConfig.mjs";
 
 /**
  * Fetches alerts and provides mark-as-read functionality.
@@ -57,9 +57,12 @@ export function useAlerts(token) {
 
   useEffect(() => {
     if (!token) return;
-    fetchAlerts();
-    const interval = setInterval(fetchAlerts, POLL_ALERTS);
-    return () => clearInterval(interval);
+    const initial = setTimeout(() => { fetchAlerts(); }, 0);
+    const runtimeCfg = readRuntimeConfig();
+    const interval = runtimeCfg.autoRefresh
+      ? setInterval(() => { if (!document.hidden) fetchAlerts(); }, runtimeCfg.pollAlerts * 1000)
+      : null;
+    return () => { clearTimeout(initial); if (interval) clearInterval(interval); };
   }, [token, fetchAlerts]);
 
   return { alerts, unreadCount, loading, error, markAsRead, markAllRead, refetch: fetchAlerts };

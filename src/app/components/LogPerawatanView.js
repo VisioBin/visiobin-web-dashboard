@@ -66,8 +66,8 @@ export default function LogPerawatanView() {
     }
   }, [token]);
 
-  useEffect(() => { fetchLogs(); }, [fetchLogs]);
-  useEffect(() => { fetchBins(); }, [fetchBins]);
+  useEffect(() => { const t = setTimeout(() => { fetchLogs(); }, 0); return () => clearTimeout(t); }, [fetchLogs]);
+  useEffect(() => { const t = setTimeout(() => { fetchBins(); }, 0); return () => clearTimeout(t); }, [fetchBins]);
 
   const handleCreate = async (e) => {
     e.preventDefault();

@@ -19,11 +19,9 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
   const pathname = usePathname();
   const { summary, logs, dashError, unreadCount, binLevel, binLevelName, searchQuery, setSearchQuery } = useDashboardContext();
   
-  const [isCollapsed, setIsCollapsed] = React.useState(false);
-  React.useEffect(() => {
-    const saved = localStorage.getItem("visiobin-sidebar-collapsed");
-    if (saved) setIsCollapsed(saved === "true");
-  }, []);
+  const [isCollapsed, setIsCollapsed] = React.useState(() =>
+    typeof window === "undefined" ? false : localStorage.getItem("visiobin-sidebar-collapsed") === "true"
+  );
   const toggleCollapse = () => {
     const newVal = !isCollapsed;
     setIsCollapsed(newVal);

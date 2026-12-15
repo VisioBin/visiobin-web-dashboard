@@ -658,9 +658,9 @@ export default function ApiDocsView() {
                   </div>
                   <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)", background: "#050505", padding: 20, borderRadius: 12, border: "1px solid var(--border-color)" }}>
                     <span style={{ color: "#8b5cf6" }}>final</span> resp = <span style={{ color: "#8b5cf6" }}>await</span> dio.get(<br/>
-                    &nbsp;&nbsp;<span style={{ color: "#10b981" }}>"/dashboard/summary"</span>,<br/>
+                    &nbsp;&nbsp;<span style={{ color: "#10b981" }}>&quot;/dashboard/summary&quot;</span>,<br/>
                     &nbsp;&nbsp;options: Options(headers: &#123;<br/>
-                    &nbsp;&nbsp;&nbsp;&nbsp;<span style={{ color: "#10b981" }}>"Authorization"</span>: <span style={{ color: "#10b981" }}>"Bearer $token"</span><br/>
+                    &nbsp;&nbsp;&nbsp;&nbsp;<span style={{ color: "#10b981" }}>&quot;Authorization&quot;</span>: <span style={{ color: "#10b981" }}>&quot;Bearer $token&quot;</span><br/>
                     &nbsp;&nbsp;&#125;)<br/>
                     );
                   </div>
@@ -671,9 +671,9 @@ export default function ApiDocsView() {
                   </div>
                   <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)", background: "#050505", padding: 20, borderRadius: 12, border: "1px solid var(--border-color)" }}>
                     HTTPClient http;<br/>
-                    http.begin(<span style={{ color: "#10b981" }}>"{APP_CONFIG.apiBaseUrl}/telemetry"</span>);<br/>
-                    http.addHeader(<span style={{ color: "#10b981" }}>"X-API-Key"</span>, <span style={{ color: "#10b981" }}>"SECRET"</span>);<br/>
-                    <span style={{ color: "#8b5cf6" }}>int</span> code = http.POST(<span style={{ color: "#10b981" }}>"&#123;\"bin_id\":\"VBIN-01\"...&#125;"</span>);
+                    http.begin(<span style={{ color: "#10b981" }}>&quot;{APP_CONFIG.apiBaseUrl}/telemetry&quot;</span>);<br/>
+                    http.addHeader(<span style={{ color: "#10b981" }}>&quot;X-API-Key&quot;</span>, <span style={{ color: "#10b981" }}>&quot;SECRET&quot;</span>);<br/>
+                    <span style={{ color: "#8b5cf6" }}>int</span> code = http.POST(<span style={{ color: "#10b981" }}>&quot;&#123;\&quot;bin_id\&quot;:\&quot;VBIN-01\&quot;...&#125;&quot;</span>);
                   </div>
                 </div>
               </div>

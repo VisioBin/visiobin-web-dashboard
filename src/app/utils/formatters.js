@@ -1,6 +1,8 @@
 /**
  * Format a Date or ISO string to Indonesian locale time string.
  */
+import { readRuntimeConfig } from "./runtimeConfig.mjs";
+
 export function formatTime(date) {
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toLocaleTimeString("id-ID", { hour12: false });
@@ -73,8 +75,9 @@ export function formatHoursRemaining(hours) {
  * Get bin level color based on percentage.
  */
 export function getBinLevelColor(pct) {
-  if (pct > 80) return "#ef4444";
-  if (pct > 60) return "#f59e0b";
+  const { binWarningPct, binCriticalPct } = readRuntimeConfig();
+  if (pct > binCriticalPct) return "#ef4444";
+  if (pct > binWarningPct) return "#f59e0b";
   return "#10B981";
 }
 
@@ -82,7 +85,8 @@ export function getBinLevelColor(pct) {
  * Get bin level status text based on percentage.
  */
 export function getBinLevelStatus(pct) {
-  if (pct > 80) return "⚠️ Segera kosongkan!";
-  if (pct > 60) return "🟡 Mulai penuh";
+  const { binWarningPct, binCriticalPct } = readRuntimeConfig();
+  if (pct > binCriticalPct) return "⚠️ Segera kosongkan!";
+  if (pct > binWarningPct) return "🟡 Mulai penuh";
   return "✅ Normal";
 }

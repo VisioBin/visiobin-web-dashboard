@@ -76,7 +76,8 @@ export default function TeamView() {
   };
 
   useEffect(() => {
-    fetchMembers();
+    const t = setTimeout(() => { fetchMembers(); }, 0);
+    return () => clearTimeout(t);
   }, [fetchMembers]);
 
   if (loading && members.length === 0) {

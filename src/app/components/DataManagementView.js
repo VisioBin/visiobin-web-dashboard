@@ -131,16 +131,18 @@ export default function DataManagementView() {
   }, [token]);
 
   useEffect(() => {
-    setPage(1);
-    fetchData();
+    const t = setTimeout(() => { setPage(1); fetchData(); }, 0);
+    return () => clearTimeout(t);
   }, [activeTable]);
 
   useEffect(() => {
-    if (activeTab === 'browse') fetchData();
+    const t = setTimeout(() => { if (activeTab === 'browse') fetchData(); }, 0);
+    return () => clearTimeout(t);
   }, [page, fetchData, activeTab]);
 
   useEffect(() => {
-    fetchRefs();
+    const t = setTimeout(() => { fetchRefs(); }, 0);
+    return () => clearTimeout(t);
   }, [fetchRefs]);
 
   const handleSort = (key) => {

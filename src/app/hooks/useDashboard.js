@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { getDashboardSummary, listClassifications, wsUrl } from "../services/api";
-import { POLL_DASHBOARD } from "../utils/constants";
+import { readRuntimeConfig } from "../utils/runtimeConfig.mjs";
 import { getBinLevel, normalizeSummaryBin } from "../utils/realDataTransforms.mjs";
 import { getReconnectDelay } from "../utils/reconnect.mjs";
 
@@ -167,7 +167,10 @@ export function useDashboard(token) {
     if (!token) return;
 
     const initialFetch = setTimeout(fetchData, 0);
-    const interval = setInterval(fetchData, POLL_DASHBOARD);
+    const runtimeCfg = readRuntimeConfig();
+    const interval = runtimeCfg.autoRefresh
+      ? setInterval(() => { if (!document.hidden) fetchData(); }, runtimeCfg.pollDashboard * 1000)
+      : null;
 
     // WebSocket for Real-time, with exponential-backoff reconnect so a
     // server restart or network blip does not kill live updates for the

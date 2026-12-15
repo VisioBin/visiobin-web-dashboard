@@ -54,11 +54,13 @@ export default function ChatView() {
   }, [token]);
 
   useEffect(() => {
-    fetchMembers();
+    const t = setTimeout(() => { fetchMembers(); }, 0);
+    return () => clearTimeout(t);
   }, [fetchMembers]);
 
   useEffect(() => {
-    fetchHistory();
+    const t = setTimeout(() => { fetchHistory(); }, 0);
+    return () => clearTimeout(t);
   }, [fetchHistory]);
 
   useEffect(() => {
