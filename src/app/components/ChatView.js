@@ -8,6 +8,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../hooks/useAuth";
 import { listChatHistory, sendChatMessage, listUsers, wsUrl } from "../services/api";
+import { getReconnectDelay } from "../utils/reconnect.mjs";
 import { useTranslations } from 'next-intl';
 
 export default function ChatView() {
@@ -63,8 +64,22 @@ export default function ChatView() {
   useEffect(() => {
     if (!token) return;
 
-    const ws = new WebSocket(wsUrl(token));
-    ws.onmessage = (event) => {
+    // Reconnect with exponential backoff instead of dying on first drop.
+    let ws = null;
+    let reconnectTimer = null;
+    let attempts = 0;
+    let closed = false;
+
+    const connect = () => {
+      ws = new WebSocket(wsUrl(token));
+      ws.onopen = () => { attempts = 0; };
+      ws.onclose = () => {
+        if (!closed) {
+          attempts++;
+          reconnectTimer = setTimeout(connect, getReconnectDelay(attempts));
+        }
+      };
+      ws.onmessage = (event) => {
       try {
         const { event: evType, data } = JSON.parse(event.data);
         if (evType === "chat_message") {
@@ -85,9 +100,15 @@ export default function ChatView() {
       } catch (err) {
         console.error("WS error:", err);
       }
+      };
     };
+    connect();
 
-    return () => ws.close();
+    return () => {
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
+    };
   }, [token, selectedRecipient, user]);
 
   useEffect(() => {
@@ -382,11 +403,11 @@ export default function ChatView() {
                     fontWeight: 600,
                     color: "var(--text-main)"
                   }}>
-                    {m.full_name.charAt(0).toUpperCase()}
+                    {(m.full_name || m.username || "?").charAt(0).toUpperCase()}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-main)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {m.full_name}
+                      {m.full_name || m.username || "?"}
                     </div>
                     <div style={{ fontSize: 10, color: "var(--text-muted)", textTransform: "capitalize" }}>
                       {m.role}

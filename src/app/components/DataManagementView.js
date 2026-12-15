@@ -315,10 +315,10 @@ export default function DataManagementView() {
                             <td className="row-num" data-label="#">{(page - 1) * limit + i + 1}</td>
                             {columns.map(col => (
                               <td key={col} data-label={col.replace(/_/g, ' ')} className={col === 'id' || col.includes('_id') ? 'mono' : ''}>
-                                {col.includes('at') || col === 'recorded_at' || col === 'timestamp' ? (
-                                  <span className="time-val">{formatFullDateTime(row[col])}</span>
-                                ) : row[col] === null ? (
+                                {row[col] === null || row[col] === undefined ? (
                                   <span className="null-val">NULL</span>
+                                ) : /(_at$|^last_seen$|^timestamp$)/.test(col) ? (
+                                  <span className="time-val">{formatFullDateTime(row[col])}</span>
                                 ) : (
                                   <span>{String(row[col])}</span>
                                 )}

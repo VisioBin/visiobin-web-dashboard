@@ -16,6 +16,7 @@ import {
   normalizeSummaryBin,
 } from "../src/app/utils/realDataTransforms.mjs";
 import { TOKEN_STORAGE_KEY, parseJsonOrNull } from "../src/app/utils/session.mjs";
+import { getReconnectDelay } from "../src/app/utils/reconnect.mjs";
 
 assert.deepEqual(mapVolumeHistory([]), []);
 assert.deepEqual(
@@ -155,5 +156,13 @@ assert.equal(getBinLevel(normalizeSummaryBin({ bin_id: "b", volume_organic_pct: 
 assert.equal(getBinLevel({ volume_organic_pct: null, volume_inorganic_pct: null }), 0);
 assert.equal(getBinLevel({}), 0);
 assert.equal(getBinLevel({ volume_organic_pct: 44.6, volume_inorganic_pct: 44.4 }), 45);
+
+// WebSocket reconnect backoff: exponential from 1s, capped at 30s.
+// attempt is 1-based: first retry waits 1s.
+assert.equal(getReconnectDelay(1), 1000);
+assert.equal(getReconnectDelay(2), 2000);
+assert.equal(getReconnectDelay(3), 4000);
+assert.equal(getReconnectDelay(10), 30000);
+assert.equal(getReconnectDelay(0), 1000);
 
 console.log("realDataTransforms checks passed");

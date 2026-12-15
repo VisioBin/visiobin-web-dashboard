@@ -3,6 +3,7 @@
 import { useEffect, useCallback, useRef } from "react";
 import { useToast } from "../components/shared/Toast";
 import { wsUrl } from "../services/api";
+import { getReconnectDelay } from "../utils/reconnect.mjs";
 
 /**
  * Subscribes to WebSocket alert events and surfaces them as Toast notifications
@@ -45,10 +46,25 @@ export function useNotifications({ token, pushEnabled = true, threshold = 80 }) 
   useEffect(() => {
     if (!token) return;
 
-    const ws = new WebSocket(wsUrl(token));
-    wsRef.current = ws;
+    // Reconnect with exponential backoff: alert toasts must survive
+    // server restarts without a manual page reload.
+    let closed = false;
+    let reconnectTimer = null;
+    let attempts = 0;
 
-    ws.onmessage = (event) => {
+    const connect = () => {
+      const ws = new WebSocket(wsUrl(token));
+      wsRef.current = ws;
+
+      ws.onopen = () => { attempts = 0; };
+      ws.onclose = () => {
+        if (!closed) {
+          attempts++;
+          reconnectTimer = setTimeout(connect, getReconnectDelay(attempts));
+        }
+      };
+
+      ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
         const { event: evType, data } = msg;
@@ -108,13 +124,16 @@ export function useNotifications({ token, pushEnabled = true, threshold = 80 }) 
       } catch (err) {
         // Silently ignore parse errors
       }
-    };
+      };
 
-    ws.onerror = () => {};
-    ws.onclose = () => {};
+      ws.onerror = () => {};
+    };
+    connect();
 
     return () => {
-      ws.close();
+      closed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsRef.current) wsRef.current.close();
       wsRef.current = null;
     };
   }, [token, threshold, toast, showPushNotification]);

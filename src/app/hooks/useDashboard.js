@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { getDashboardSummary, listClassifications, wsUrl } from "../services/api";
 import { POLL_DASHBOARD } from "../utils/constants";
 import { getBinLevel, normalizeSummaryBin } from "../utils/realDataTransforms.mjs";
+import { getReconnectDelay } from "../utils/reconnect.mjs";
 
 /**
  * Fetches dashboard summary + recent classifications from the real API.
@@ -168,12 +169,26 @@ export function useDashboard(token) {
     const initialFetch = setTimeout(fetchData, 0);
     const interval = setInterval(fetchData, POLL_DASHBOARD);
 
-    // WebSocket for Real-time
-    const ws = new WebSocket(wsUrl(token));
+    // WebSocket for Real-time, with exponential-backoff reconnect so a
+    // server restart or network blip does not kill live updates for the
+    // rest of the session (previously the socket died permanently).
+    let ws = null;
+    let reconnectTimer = null;
+    let attempts = 0;
+    let closed = false;
 
-    ws.onopen = () => setWsActive(true);
-    ws.onclose = () => setWsActive(false);
-    ws.onerror = () => setWsActive(false);
+    const connect = () => {
+      ws = new WebSocket(wsUrl(token));
+
+      ws.onopen = () => { attempts = 0; setWsActive(true); };
+      ws.onclose = () => {
+        setWsActive(false);
+        if (!closed) {
+          attempts++;
+          reconnectTimer = setTimeout(connect, getReconnectDelay(attempts));
+        }
+      };
+      ws.onerror = () => setWsActive(false);
 
     ws.onmessage = (event) => {
       try {
@@ -226,12 +241,16 @@ export function useDashboard(token) {
       } catch (err) {
         console.error("WS Message Error:", err);
       }
+      };
     };
+    connect();
 
     return () => {
+      closed = true;
       clearTimeout(initialFetch);
       clearInterval(interval);
-      ws.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
       if (visionTimeoutRef.current) clearTimeout(visionTimeoutRef.current);
     };
   }, [token, fetchData]);

@@ -22,7 +22,10 @@ export function formatDate(date) {
  * Format a Date to full Indonesian datetime string (for header).
  */
 export function formatFullDateTime(date) {
-  return date.toLocaleString("id-ID", {
+  if (date == null || date === "") return "-";
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) return String(date);
+  return d.toLocaleString("id-ID", {
     weekday: "short",
     day: "numeric",
     month: "short",
