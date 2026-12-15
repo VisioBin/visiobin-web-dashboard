@@ -8,7 +8,7 @@ import React, { useState } from "react";
  * running, so a dead camera looked alive. On error this shows a message
  * with a retry that remounts the stream URL.
  */
-export default function LiveCameraImg({ src, alt, style }) {
+export default function LiveCameraImg({ src, style }) {
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -52,11 +52,13 @@ export default function LiveCameraImg({ src, alt, style }) {
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+    // alt="" is deliberate: when the (hanging) stream fails, browsers render
+    // alt text in the tile, which leaked stray labels into the layout. The
+    // error state below already conveys status in text. eslint-disable-next-line @next/next/no-img-element
     <img
       key={retryKey}
       src={src}
-      alt={alt}
+      alt=""
       style={style}
       onError={() => setFailed(true)}
     />
