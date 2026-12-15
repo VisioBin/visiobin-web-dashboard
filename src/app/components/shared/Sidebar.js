@@ -299,13 +299,30 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
               {hasClassifications ? t('online') : t('waiting_real_data')}
             </span>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-            <span style={{ color: "var(--text-muted)" }}>{t('telemetry')}</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 4, color: statusColor, fontWeight: 500 }} title={binLevelName || undefined}>
-              <div style={{ width: 6, height: 6, borderRadius: "50%", background: statusColor }} />
-              {hasTelemetry ? `${binLevel}%${binLevelName ? ` · ${binLevelName}` : ""}` : t(systemState.messageKey)}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12 }}>
+            <span style={{ color: "var(--text-muted)", flexShrink: 0 }}>{t('telemetry')}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, color: statusColor, fontWeight: 600, fontFamily: "'JetBrains Mono', monospace" }}>
+              <div style={{ width: 6, height: 6, borderRadius: "50%", background: statusColor, flexShrink: 0 }} />
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {hasTelemetry ? `${binLevel}%` : t(systemState.messageKey)}
+              </span>
             </span>
           </div>
+          {hasTelemetry && binLevelName && (
+            <div
+              title={binLevelName}
+              style={{
+                marginTop: -4,
+                fontSize: 10,
+                color: "var(--text-muted)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {binLevelName}
+            </div>
+          )}
         </div>
 
         <Link href={isGuest ? "#" : "/profile"} style={{ textDecoration: 'none' }} title={isCollapsed ? (user?.full_name || "User") : undefined} className="hide-on-mobile">
