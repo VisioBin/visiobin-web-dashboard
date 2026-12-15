@@ -492,7 +492,7 @@ export default React.memo(function RingkasanView({
   };
 
   
-  const startTour = () => {
+  const startTour = React.useCallback(() => {
     const driverObj = driver({
       showProgress: true,
       animate: true,
@@ -547,14 +547,14 @@ export default React.memo(function RingkasanView({
       ]
     });
     driverObj.drive();
-  };
+  }, [locale]);
 
   React.useEffect(() => {
     if (typeof window !== "undefined" && !localStorage.getItem("visiobin_onboarded_v2")) {
       setTimeout(startTour, 1000);
       localStorage.setItem("visiobin_onboarded_v2", "true");
     }
-  }, [locale]);
+  }, [locale, startTour]);
 
 
   React.useEffect(() => {

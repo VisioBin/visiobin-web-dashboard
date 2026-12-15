@@ -16,7 +16,7 @@ import {
   normalizeSummaryBin,
 } from "../src/app/utils/realDataTransforms.mjs";
 import { TOKEN_STORAGE_KEY, parseJsonOrNull } from "../src/app/utils/session.mjs";
-import { getReconnectDelay } from "../src/app/utils/reconnect.mjs";
+import { dispatchWsMessage, getReconnectDelay } from "../src/app/utils/reconnect.mjs";
 import { DEFAULT_RUNTIME_CONFIG, mergeRuntimeConfig } from "../src/app/utils/runtimeConfig.mjs";
 
 assert.deepEqual(mapVolumeHistory([]), []);
@@ -165,6 +165,21 @@ assert.equal(getReconnectDelay(2), 2000);
 assert.equal(getReconnectDelay(3), 4000);
 assert.equal(getReconnectDelay(10), 30000);
 assert.equal(getReconnectDelay(0), 1000);
+
+// Hub dispatch: valid frames reach every handler once, malformed frames
+// return null without throwing, a throwing handler does not stop others.
+{
+  const seen = [];
+  const handlers = new Set([
+    (m) => seen.push(["a", m.event]),
+    () => { throw new Error("boom"); },
+    (m) => seen.push(["c", m.event]),
+  ]);
+  const parsed = dispatchWsMessage(handlers, JSON.stringify({ event: "alert_created", data: { id: 1 } }));
+  assert.equal(parsed.event, "alert_created");
+  assert.deepEqual(seen, [["a", "alert_created"], ["c", "alert_created"]]);
+  assert.equal(dispatchWsMessage(handlers, "not json"), null);
+}
 
 // Runtime config (wired Config page): stored values override defaults,
 // invalid values fall back, percentages clamp.
