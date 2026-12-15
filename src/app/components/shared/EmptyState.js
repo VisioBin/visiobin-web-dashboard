@@ -72,7 +72,7 @@ export default function EmptyState({
  * Error state with retry button and auto-retry countdown.
  */
 export function ErrorState({ message = "Gagal memuat data", onRetry, autoRetry = false, locale = "id" }) {
-  const [retryCountdown, setRetryCountdown] = useState(null);
+  const [retryCountdown, setRetryCountdown] = useState(() => (autoRetry && onRetry ? 5 : null));
   const timerRef = useRef(null);
 
   const friendly = friendlyError(message, locale);
@@ -80,7 +80,6 @@ export function ErrorState({ message = "Gagal memuat data", onRetry, autoRetry =
   useEffect(() => {
     if (!autoRetry || !onRetry) return;
     let count = 5;
-    setRetryCountdown(count);
     timerRef.current = setInterval(() => {
       count -= 1;
       if (count <= 0) {
