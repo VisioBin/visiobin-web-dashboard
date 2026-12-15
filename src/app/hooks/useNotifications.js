@@ -2,7 +2,7 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { useToast } from "../components/shared/Toast";
-import { WS_BASE } from "../services/api";
+import { wsUrl } from "../services/api";
 
 /**
  * Subscribes to WebSocket alert events and surfaces them as Toast notifications
@@ -45,7 +45,7 @@ export function useNotifications({ token, pushEnabled = true, threshold = 80 }) 
   useEffect(() => {
     if (!token) return;
 
-    const ws = new WebSocket(WS_BASE);
+    const ws = new WebSocket(wsUrl(token));
     wsRef.current = ws;
 
     ws.onmessage = (event) => {

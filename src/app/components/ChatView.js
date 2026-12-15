@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../hooks/useAuth";
-import { listChatHistory, sendChatMessage, listUsers, WS_BASE } from "../services/api";
+import { listChatHistory, sendChatMessage, listUsers, wsUrl } from "../services/api";
 import { useTranslations } from 'next-intl';
 
 export default function ChatView() {
@@ -63,7 +63,7 @@ export default function ChatView() {
   useEffect(() => {
     if (!token) return;
 
-    const ws = new WebSocket(WS_BASE);
+    const ws = new WebSocket(wsUrl(token));
     ws.onmessage = (event) => {
       try {
         const { event: evType, data } = JSON.parse(event.data);
