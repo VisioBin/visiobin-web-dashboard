@@ -1,7 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { login as apiLogin, loginGuest as apiLoginGuest, updateProfile as apiUpdateProfile } from "../services/api";
+import { login as apiLogin, loginGuest as apiLoginGuest, updateProfile as apiUpdateProfile, TOKEN_REFRESHED_EVENT, SESSION_EXPIRED_EVENT } from "../services/api";
+import { TOKEN_STORAGE_KEY } from "../utils/session.mjs";
 
 const AuthContext = createContext(null);
 
@@ -15,7 +16,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setMounted(true);
     const storedAuth = window.localStorage.getItem("visiobin_auth");
-    const storedToken = window.localStorage.getItem("visiobin_token");
+    const storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
     const storedUser = window.localStorage.getItem("visiobin_user");
 
     if (storedAuth === "true" && storedToken) {
@@ -34,7 +35,7 @@ export function AuthProvider({ children }) {
       if (res.success) {
         const { token: t, user: u } = res.data;
         localStorage.setItem("visiobin_auth", "true");
-        localStorage.setItem("visiobin_token", t);
+        localStorage.setItem(TOKEN_STORAGE_KEY, t);
         localStorage.setItem("visiobin_user", JSON.stringify(u));
         if (res.data.refresh_token) localStorage.setItem("refresh_token", res.data.refresh_token);
         setToken(t);
@@ -63,7 +64,7 @@ export function AuthProvider({ children }) {
       if (res.success) {
         const { token: t, user: u } = res.data;
         localStorage.setItem("visiobin_auth", "true");
-        localStorage.setItem("visiobin_token", t);
+        localStorage.setItem(TOKEN_STORAGE_KEY, t);
         localStorage.setItem("visiobin_user", JSON.stringify(u));
         setToken(t);
         setUser(u);
@@ -81,13 +82,29 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem("visiobin_auth");
-    localStorage.removeItem("visiobin_token");
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem("visiobin_user");
     localStorage.removeItem("refresh_token");
     setIsAuthenticated(false);
     setToken("");
     setUser(null);
   }, []);
+
+  // Keep context state in sync with api.js: a successful silent refresh
+  // pushes the new token here (WebSocket hooks read it from context), and a
+  // failed refresh ends the session instead of leaving a zombie logged-in UI.
+  useEffect(() => {
+    const onTokenRefreshed = (e) => {
+      if (e.detail?.token) setToken(e.detail.token);
+    };
+    const onSessionExpired = () => logout();
+    window.addEventListener(TOKEN_REFRESHED_EVENT, onTokenRefreshed);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => {
+      window.removeEventListener(TOKEN_REFRESHED_EVENT, onTokenRefreshed);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    };
+  }, [logout]);
 
   const updateProfile = useCallback(async (payload) => {
     try {

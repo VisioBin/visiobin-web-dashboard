@@ -7,7 +7,7 @@ import { useToast } from "./shared/Toast";
 
 export default function ProfileView() {
   const { user, updateProfile } = useAuth();
-  const { addToast } = useToast();
+  const toast = useToast();
   const isGuest = user?.role === "guest";
   
   const [activeSection, setActiveSection] = useState("general");
@@ -33,7 +33,7 @@ export default function ProfileView() {
       payload.email = formData.email;
     } else if (section === "security") {
       if (!formData.password) {
-        addToast("Sandi baru tidak boleh kosong", "error");
+        toast.error("Gagal", "Sandi baru tidak boleh kosong");
         setLoading(false);
         return;
       }
@@ -44,10 +44,10 @@ export default function ProfileView() {
     setLoading(false);
 
     if (result.success) {
-      addToast("Profil berhasil diperbarui", "success");
+      toast.success("Berhasil", "Profil berhasil diperbarui");
       if (section === "security") setFormData((prev) => ({ ...prev, password: "" }));
     } else {
-      addToast(result.error || "Gagal memperbarui profil", "error");
+      toast.error("Gagal", result.error || "Gagal memperbarui profil");
     }
   };
 

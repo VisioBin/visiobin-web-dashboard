@@ -222,7 +222,9 @@ export default function DataManagementView() {
     }
   };
 
-  const columns = data.length > 0 ? Object.keys(data[0]) : (activeTable.structure ? activeTable.structure.map(s => s.name) : []);
+  // Never render credential columns even if an API response contains them.
+  const HIDDEN_COLUMNS = new Set(["api_key", "fcm_token", "password_hash"]);
+  const columns = data.length > 0 ? Object.keys(data[0]).filter(col => !HIDDEN_COLUMNS.has(col)) : (activeTable.structure ? activeTable.structure.map(s => s.name).filter(col => !HIDDEN_COLUMNS.has(col)) : []);
 
   return (
     <div className="clean-explorer">

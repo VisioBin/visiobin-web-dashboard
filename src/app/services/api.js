@@ -1,4 +1,14 @@
 import { APP_CONFIG } from "../config/appConfig";
+import { TOKEN_STORAGE_KEY, parseJsonOrNull } from "../utils/session.mjs";
+
+export const TOKEN_REFRESHED_EVENT = "visiobin:token-refreshed";
+export const SESSION_EXPIRED_EVENT = "visiobin:session-expired";
+
+function dispatchSessionEvent(type, detail) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(type, { detail }));
+  }
+}
 
 const API_BASE = APP_CONFIG.apiBaseUrl;
 
@@ -28,7 +38,10 @@ export async function apiFetch(endpoint, token, options = {}) {
     headers,
   });
 
-  const data = await res.json();
+  // Parse leniently first: a non-JSON error body (e.g. proxy 502 HTML) must
+  // surface as that HTTP error, not as a SyntaxError that hides the cause
+  // and skips the 401 refresh retry below.
+  const data = parseJsonOrNull(await res.text());
 
   if (!res.ok) {
     // Auto-refresh on 401 if we have a refresh token
@@ -38,7 +51,7 @@ export async function apiFetch(endpoint, token, options = {}) {
         return apiFetch(endpoint, refreshed, { ...options, _retried: true });
       }
     }
-    const error = new Error(data.message || `API Error ${res.status}`);
+    const error = new Error(data?.message || `API Error ${res.status}`);
     error.status = res.status;
     error.data = data;
     throw error;
@@ -75,7 +88,12 @@ export async function loginGuest() {
  */
 export async function tryRefreshToken() {
   const rt = typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null;
-  if (!rt) return null;
+  if (!rt) {
+    // No refresh token (e.g. guest sessions): the old access token is dead,
+    // so tell AuthProvider to clear the session instead of polling 401s forever.
+    dispatchSessionEvent(SESSION_EXPIRED_EVENT);
+    return null;
+  }
 
   try {
     const res = await fetch(`${API_BASE}/auth/refresh`, {
@@ -83,17 +101,19 @@ export async function tryRefreshToken() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: rt }),
     });
-    const data = await res.json();
-    if (res.ok && data.success) {
+    const data = parseJsonOrNull(await res.text());
+    if (res.ok && data?.success) {
       const newToken = data.data.token;
       const newRefresh = data.data.refresh_token;
-      localStorage.setItem('token', newToken);
+      localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
       if (newRefresh) localStorage.setItem('refresh_token', newRefresh);
+      dispatchSessionEvent(TOKEN_REFRESHED_EVENT, { token: newToken });
       return newToken;
     }
   } catch (e) {
     console.error('[API] Refresh token failed:', e);
   }
+  dispatchSessionEvent(SESSION_EXPIRED_EVENT);
   return null;
 }
 

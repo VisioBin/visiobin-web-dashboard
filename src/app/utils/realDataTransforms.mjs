@@ -157,6 +157,43 @@ export function deriveAiExplanation(logs = []) {
   };
 }
 
+/**
+ * Adapt a backend BinStatusSummary ({bin_id, bin_name, volume_*_pct, ...})
+ * to the bin shape map/detail consumers read ({id, name, latest_reading}).
+ * Original fields are preserved for consumers that read the summary shape.
+ * Bins that already carry a latest_reading (e.g. GET /bins detail) pass
+ * through, and a bin with no reading yet keeps latest_reading as null
+ * instead of inventing one.
+ */
+export function normalizeSummaryBin(bin = {}) {
+  const id = bin.id ?? bin.bin_id;
+  const name = bin.name ?? bin.bin_name ?? "";
+  if (bin.latest_reading) {
+    return { ...bin, id, name };
+  }
+  const hasReading =
+    bin.volume_organic_pct != null ||
+    bin.volume_inorganic_pct != null ||
+    bin.gas_amonia_ppm != null ||
+    bin.battery_pct != null ||
+    bin.wifi_rssi_dbm != null;
+  if (!hasReading) {
+    return { ...bin, id, name, latest_reading: null };
+  }
+  return {
+    ...bin,
+    id,
+    name,
+    latest_reading: {
+      volume_organic_pct: bin.volume_organic_pct ?? null,
+      volume_inorganic_pct: bin.volume_inorganic_pct ?? null,
+      gas_amonia_ppm: bin.gas_amonia_ppm ?? null,
+      battery_pct: bin.battery_pct ?? null,
+      wifi_rssi_dbm: bin.wifi_rssi_dbm ?? null,
+    },
+  };
+}
+
 export function hasChartFallbackData(points = []) {
   return points.some((point) => Object.values(point).some((value) => toNumber(value) > 0));
 }
