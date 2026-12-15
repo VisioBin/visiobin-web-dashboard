@@ -12,7 +12,9 @@ import {
   mapDailyStats,
   mapProcessingHistory,
   mapVolumeHistory,
+  normalizeSummaryBin,
 } from "../src/app/utils/realDataTransforms.mjs";
+import { TOKEN_STORAGE_KEY, parseJsonOrNull } from "../src/app/utils/session.mjs";
 
 assert.deepEqual(mapVolumeHistory([]), []);
 assert.deepEqual(
@@ -95,5 +97,45 @@ assert.equal(deriveAiExplanation([{ item: "organic", prob: 92, time: "10:00" }])
 assert.equal(deriveAiExplanation([{ item: "organic", prob: 62 }, { item: "inorganic", prob: 58 }, { item: "organic", prob: 65 }]).misclassificationRisk, "high");
 assert.equal(hasChartFallbackData([{ organic: 0, inorganic: 0 }]), false);
 assert.equal(hasChartFallbackData([{ organic: 1, inorganic: 0 }]), true);
+
+// Batch 1: backend BinStatusSummary shape -> shape PetaView consumers read.
+const summaryBin = normalizeSummaryBin({
+  bin_id: "bin-1",
+  bin_name: "Bin Utara",
+  status: "active",
+  location: "Gerbang Utara",
+  latitude: -6.36,
+  longitude: 106.82,
+  volume_organic_pct: 90,
+  volume_inorganic_pct: 10,
+  gas_amonia_ppm: 12,
+  battery_pct: 77,
+  wifi_rssi_dbm: -55,
+});
+assert.equal(summaryBin.id, "bin-1");
+assert.equal(summaryBin.name, "Bin Utara");
+assert.equal(summaryBin.latest_reading.volume_organic_pct, 90);
+assert.equal(summaryBin.latest_reading.volume_inorganic_pct, 10);
+assert.equal(summaryBin.latest_reading.wifi_rssi_dbm, -55);
+// Original summary fields are preserved for other consumers.
+assert.equal(summaryBin.bin_id, "bin-1");
+assert.equal(summaryBin.volume_organic_pct, 90);
+
+// Bin with no reading yet (backend sends null volumes) must not invent a reading.
+const emptySummaryBin = normalizeSummaryBin({
+  bin_id: "bin-2",
+  bin_name: "Bin Baru",
+  volume_organic_pct: null,
+  volume_inorganic_pct: null,
+});
+assert.equal(emptySummaryBin.id, "bin-2");
+assert.equal(emptySummaryBin.latest_reading, null);
+
+// Batch 1: one shared access-token storage key + body parsing that never throws on non-JSON.
+assert.equal(TOKEN_STORAGE_KEY, "visiobin_token");
+assert.deepEqual(parseJsonOrNull('{"success":true}'), { success: true });
+assert.equal(parseJsonOrNull("<html>502 Bad Gateway</html>"), null);
+assert.equal(parseJsonOrNull(""), null);
+assert.equal(parseJsonOrNull(undefined), null);
 
 console.log("realDataTransforms checks passed");

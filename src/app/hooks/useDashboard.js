@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { getDashboardSummary, listClassifications, wsUrl } from "../services/api";
 import { POLL_DASHBOARD } from "../utils/constants";
+import { normalizeSummaryBin } from "../utils/realDataTransforms.mjs";
 
 /**
  * Fetches dashboard summary + recent classifications from the real API.
@@ -237,7 +238,7 @@ export function useDashboard(token) {
     vision,
     forecast,
     wsActive,
-    bins: summary.bin_statuses,
+    bins: (summary.bin_statuses || []).map(normalizeSummaryBin),
     loading,
     error,
     lastUpdated,

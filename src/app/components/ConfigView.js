@@ -20,7 +20,7 @@ const DEFAULT_CONFIG = {
 };
 
 export default function ConfigView() {
-  const { showToast } = useToast();
+  const toast = useToast();
   const [config, setConfig] = useState(() => {
     try {
       const stored = localStorage.getItem("visiobin_config");
@@ -43,10 +43,10 @@ export default function ConfigView() {
     try {
       localStorage.setItem("visiobin_config", JSON.stringify(config));
       setSaved(true);
-      showToast("Konfigurasi berhasil disimpan!", "success");
+      toast.success("Berhasil", "Konfigurasi berhasil disimpan!");
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
-      showToast("Gagal menyimpan konfigurasi", "error");
+      toast.error("Gagal", "Gagal menyimpan konfigurasi");
     } finally {
       setIsSaving(false);
     }
@@ -56,7 +56,7 @@ export default function ConfigView() {
     setConfig(DEFAULT_CONFIG);
     localStorage.removeItem("visiobin_config");
     setSaved(false);
-    showToast("Konfigurasi direset ke default", "info");
+    toast.info("Info", "Konfigurasi direset ke default");
   };
 
   const InputRow = ({ icon: Icon, label, desc, children }) => (
