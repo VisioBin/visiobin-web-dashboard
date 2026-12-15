@@ -40,6 +40,7 @@ export default React.memo(function LaporanView() {
         setData({
           daily: groupClassificationsByDay(logs),
           logs,
+          total: classRes.total ?? logs.length,
           summary: summaryRes.success ? summaryRes.data : null,
         });
       }
@@ -59,12 +60,15 @@ export default React.memo(function LaporanView() {
 
   const dailyData = data.daily;
   const logs = data.logs;
-  const totalItems = logs.length;
+  const totalItems = data.total ?? logs.length;
   const avgAccuracy = averageConfidence(logs);
   const totalCo2 = +(data.summary?.total_co2 || 0).toFixed(2);
   const totalCompost = +(data.summary?.total_compost || 0).toFixed(2);
-  const organicTotal = logs.filter((log) => log.predicted_class === "organic").length;
-  const inorganicTotal = logs.filter((log) => log.predicted_class === "inorganic").length;
+  // All-time per-class totals from the summary distribution; the logs page
+  // itself is only a 100-row sample.
+  const dist = data.summary?.distribution || [];
+  const organicTotal = dist.find((d) => d.name === "Organik")?.value ?? logs.filter((log) => log.predicted_class === "organic").length;
+  const inorganicTotal = dist.find((d) => d.name === "Anorganik")?.value ?? logs.filter((log) => log.predicted_class === "inorganic").length;
 
   return (
     <motion.div

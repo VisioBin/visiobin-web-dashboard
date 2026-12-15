@@ -194,6 +194,20 @@ export function normalizeSummaryBin(bin = {}) {
   };
 }
 
+/**
+ * Bin fill level: the fullest compartment wins, because either side being
+ * full needs a pickup. Accepts both backend shapes (summary top-level
+ * volume_*_pct and normalized latest_reading) so every surface (dashboard
+ * KPI, sidebar, map) shows the same number for the same bin instead of
+ * mixing averages and maximums.
+ */
+export function getBinLevel(bin = {}) {
+  const reading = bin.latest_reading || {};
+  const org = bin.volume_organic_pct ?? reading.volume_organic_pct ?? 0;
+  const inorg = bin.volume_inorganic_pct ?? reading.volume_inorganic_pct ?? 0;
+  return Math.round(Math.max(toNumber(org), toNumber(inorg)));
+}
+
 export function hasChartFallbackData(points = []) {
   return points.some((point) => Object.values(point).some((value) => toNumber(value) > 0));
 }

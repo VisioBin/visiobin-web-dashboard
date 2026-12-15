@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Battery, Zap, Trash2, Search, MapPin, Activity, AlertTriangle, X, Navigation, Wifi, SignalHigh, SignalMedium, SignalLow, Thermometer, CheckCircle2, Locate, Flame } from "lucide-react";
 import { getBinLevelColor } from "../utils/formatters";
+import { getBinLevel as computeBinLevel } from "../utils/realDataTransforms.mjs";
 import { useTranslations } from 'next-intl';
 import { useDashboardContext } from "../context/DashboardContext";
 
@@ -100,9 +101,7 @@ export default function PetaView({ bins }) {
     longitude: bin.longitude || DEFAULT_CENTER[1] + deterministicOffset(bin.id || bin.name, "lng"),
   })), [bins]);
 
-  const getBinLevel = React.useCallback((bin) => {
-    return Math.round(((bin.latest_reading?.volume_organic_pct ?? 0) + (bin.latest_reading?.volume_inorganic_pct ?? 0)) / 2);
-  }, []);
+  const getBinLevel = React.useCallback((bin) => computeBinLevel(bin), []);
 
   const isBinOffline = React.useCallback((bin) => {
     const status = String(bin.status || bin.connection_status || "").toLowerCase();

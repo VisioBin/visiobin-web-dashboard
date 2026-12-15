@@ -11,6 +11,7 @@ import {
   hasTelemetryData,
   mapDailyStats,
   mapProcessingHistory,
+  getBinLevel,
   mapVolumeHistory,
   normalizeSummaryBin,
 } from "../src/app/utils/realDataTransforms.mjs";
@@ -137,5 +138,14 @@ assert.deepEqual(parseJsonOrNull('{"success":true}'), { success: true });
 assert.equal(parseJsonOrNull("<html>502 Bad Gateway</html>"), null);
 assert.equal(parseJsonOrNull(""), null);
 assert.equal(parseJsonOrNull(undefined), null);
+
+// Batch 2: bin level is the fullest compartment (either side full needs
+// pickup), identical for summary shape and normalized latest_reading shape.
+assert.equal(getBinLevel({ volume_organic_pct: 90, volume_inorganic_pct: 10 }), 90);
+assert.equal(getBinLevel({ latest_reading: { volume_organic_pct: 10, volume_inorganic_pct: 95 } }), 95);
+assert.equal(getBinLevel(normalizeSummaryBin({ bin_id: "b", volume_organic_pct: 30, volume_inorganic_pct: 80 })), 80);
+assert.equal(getBinLevel({ volume_organic_pct: null, volume_inorganic_pct: null }), 0);
+assert.equal(getBinLevel({}), 0);
+assert.equal(getBinLevel({ volume_organic_pct: 44.6, volume_inorganic_pct: 44.4 }), 45);
 
 console.log("realDataTransforms checks passed");
