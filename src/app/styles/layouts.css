@@ -122,11 +122,12 @@ h3 {
 
 /* Map Main Layout */
 .map-main-layout {
-  display: flex;
-  gap: 12px;
-  height: calc(100vh - 380px); /* Smaller height to guarantee bottom space */
-  min-height: 400px;
-  margin-bottom: 40px;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 14px;
+  height: min(720px, calc(100vh - 220px));
+  min-height: 460px;
+  margin-bottom: 24px;
 }
 
 .map-container-wrapper {
@@ -264,24 +265,29 @@ h3 {
   }
 
   .map-main-layout {
-    flex-direction: column-reverse;
+    grid-template-columns: 1fr;
     height: auto;
+    min-height: 0;
   }
 
   .map-sidebar {
-    width: 100%;
-    max-height: none;
+    width: auto;
+    max-height: 48vh;
   }
 
   .map-container-wrapper {
-    height: 50vh;
-    min-height: 350px;
-    margin-bottom: 24px;
+    order: -1;
+    height: 52dvh;
+    min-height: 340px;
+    margin-bottom: 0;
   }
 
   .map-detail-panel {
-    width: calc(100% - 40px);
-    left: 20px;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-height: 55%;
   }
 }
 

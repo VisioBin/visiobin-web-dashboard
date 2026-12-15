@@ -54,7 +54,8 @@ export default function LiveCameraImg({ src, style }) {
   return (
     // alt="" is deliberate: when the (hanging) stream fails, browsers render
     // alt text in the tile, which leaked stray labels into the layout. The
-    // error state below already conveys status in text. eslint-disable-next-line @next/next/no-img-element
+    // error state above already conveys status in text.
+    /* eslint-disable-next-line @next/next/no-img-element */
     <img
       key={retryKey}
       src={src}

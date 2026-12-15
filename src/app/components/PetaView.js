@@ -1,36 +1,84 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Battery, Zap, Trash2, Search, MapPin, Activity, AlertTriangle, X, Navigation, Wifi, SignalHigh, SignalMedium, SignalLow, Thermometer, CheckCircle2, Locate, Flame } from "lucide-react";
+import {
+  Battery, Zap, Trash2, Search, MapPin, Activity, AlertTriangle, X, Navigation, Flame,
+} from "lucide-react";
 import { getBinLevelColor } from "../utils/formatters";
 import { getBinLevel as computeBinLevel } from "../utils/realDataTransforms.mjs";
+import { readRuntimeConfig } from "../utils/runtimeConfig.mjs";
 import { useTranslations } from 'next-intl';
 import { useDashboardContext } from "../context/DashboardContext";
 
 const DEFAULT_CENTER = [-6.3625, 106.8241];
 
-function deterministicOffset(seed, axis) {
-  const input = String(seed || "visiobin");
-  let hash = axis === "lat" ? 17 : 31;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = (hash * 33 + input.charCodeAt(i)) % 997;
-  }
-  return (hash / 997 - 0.5) * 0.01;
+function hasCoords(bin) {
+  return Number.isFinite(bin?.latitude) && Number.isFinite(bin?.longitude);
 }
 
-function ChangeView({ LeafletComponents, center, zoom }) {
+function coordsOf(bin) {
+  return hasCoords(bin) ? [bin.latitude, bin.longitude] : null;
+}
+
+function isOffline(bin) {
+  const status = String(bin?.status || bin?.connection_status || "").toLowerCase();
+  return status.includes("offline") || status.includes("inactive") || status.includes("nonaktif");
+}
+
+function batteryOf(bin) {
+  return bin?.battery_pct ?? bin?.latest_reading?.battery_pct ?? null;
+}
+
+function rssiOf(bin) {
+  return bin?.wifi_rssi_dbm ?? bin?.latest_reading?.wifi_rssi_dbm ?? null;
+}
+
+function orgPctOf(bin) {
+  return bin?.volume_organic_pct ?? bin?.latest_reading?.volume_organic_pct ?? null;
+}
+
+function inorgPctOf(bin) {
+  return bin?.volume_inorganic_pct ?? bin?.latest_reading?.volume_inorganic_pct ?? null;
+}
+
+/**
+ * Flies the map to the selected bin exactly once per selection change.
+ * The previous ChangeView depended on the center array + zoom, both of
+ * which changed on every poll/render, so the camera kept fighting the
+ * user's own pan/zoom ("map moves weird"). Here the trigger is only the
+ * selected bin's identity; user gestures afterwards are never overridden.
+ */
+function SelectionController({ LeafletComponents, target, targetKey }) {
   const map = LeafletComponents.useMap();
   useEffect(() => {
-    map.flyTo(center, zoom, { duration: 0.8 });
-  }, [center, zoom, map]);
+    if (!target) return;
+    map.flyTo(target, Math.max(map.getZoom(), 16), { duration: 0.7 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fly only when the selected bin changes
+  }, [targetKey]);
   return null;
 }
 
-function MapEventsController({ LeafletComponents, onZoomChange }) {
+/** Frames all mapped bins once, on first mount only. */
+function FitOnceController({ LeafletComponents, points }) {
+  const map = LeafletComponents.useMap();
+  const doneRef = useRef(false);
+  useEffect(() => {
+    if (doneRef.current || !points?.length) return;
+    doneRef.current = true;
+    if (points.length === 1) {
+      map.setView(points[0], 16);
+    } else {
+      map.fitBounds(points, { padding: [40, 40] });
+    }
+  });
+  return null;
+}
+
+function MapEventsController({ LeafletComponents, onZoomBucketChange }) {
   LeafletComponents.useMapEvents({
     zoomend: (e) => {
-      onZoomChange(e.target.getZoom());
+      onZoomBucketChange(e.target.getZoom());
     },
   });
   return null;
@@ -47,10 +95,19 @@ function ResizeMapController({ LeafletComponents }) {
   return null;
 }
 
+function getGridSize(zoomBucket) {
+  if (zoomBucket >= 17) return 0; // No clustering at very high zoom
+  if (zoomBucket === 16) return 0.0015;
+  if (zoomBucket === 15) return 0.003;
+  if (zoomBucket === 14) return 0.006;
+  if (zoomBucket === 13) return 0.012;
+  return 0.024;
+}
+
 export default function PetaView({ bins }) {
   const t = useTranslations('map');
   const { searchQuery, setSearchQuery } = useDashboardContext();
-  const [activeBin, setActiveBin] = useState(null);
+  const [activeBinId, setActiveBinId] = useState(null);
   const [isMounted, setIsMounted] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [LeafletComponents, setLeafletComponents] = useState(null);
@@ -59,14 +116,8 @@ export default function PetaView({ bins }) {
   const [isDarkMode, setIsDarkMode] = useState(() => (
     typeof document === "undefined" ? true : !document.body.classList.contains("light-mode")
   ));
-  const [zoom, setZoom] = useState(15);
-
-  const getSignalStatus = (rssi) => {
-    if (rssi === undefined || rssi === null) return t('noSignal') || 'Tidak Ada Sinyal';
-    if (rssi >= -50) return t('strong') || 'Kuat';
-    if (rssi >= -70) return t('good') || 'Sedang';
-    return t('weak') || 'Lemah';
-  };
+  const [zoomBucket, setZoomBucket] = useState(15);
+  // (marker icons are memoized below, no ref cache needed)
 
   useEffect(() => {
     const observer = new MutationObserver(() => {
@@ -82,18 +133,12 @@ export default function PetaView({ bins }) {
         const L = await import("leaflet");
         await import("leaflet/dist/leaflet.css");
 
-        delete L.Icon.Default.prototype._getIconUrl;
-        L.Icon.Default.mergeOptions({
-          iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-          shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-        });
+        const { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } = await import("react-leaflet");
 
-        const { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } = await import("react-leaflet");
-
-        setLeafletComponents({ L, MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents });
+        setLeafletComponents({ L, MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents });
         setIsMounted(true);
       } catch (err) {
-        // Offline LAN without CDN access must show an error, not spin forever.
+        // Offline LAN without module access must show an error, not spin forever.
         console.error("Leaflet load failed:", err);
         setLoadError(true);
       }
@@ -102,228 +147,149 @@ export default function PetaView({ bins }) {
     loadLeaflet();
   }, []);
 
-  const enrichedBins = useMemo(() => (bins || []).map((bin) => ({
-    ...bin,
-    latitude: bin.latitude || DEFAULT_CENTER[0] + deterministicOffset(bin.id || bin.name, "lat"),
-    longitude: bin.longitude || DEFAULT_CENTER[1] + deterministicOffset(bin.id || bin.name, "lng"),
-  })), [bins]);
+  const allBins = useMemo(() => bins || [], [bins]);
+  const withCoords = useMemo(() => allBins.filter(hasCoords), [allBins]);
+  const withoutCoordsCount = allBins.length - withCoords.length;
 
-  const getBinLevel = React.useCallback((bin) => computeBinLevel(bin), []);
-
-  const isBinOffline = React.useCallback((bin) => {
-    const status = String(bin.status || bin.connection_status || "").toLowerCase();
-    return status.includes("offline") || status.includes("inactive") || status.includes("nonaktif");
+  const operationalStatus = useCallback((bin) => {
+    if (isOffline(bin)) return "offline";
+    const { binWarningPct, binCriticalPct } = readRuntimeConfig();
+    const level = computeBinLevel(bin);
+    if (level > binCriticalPct) return "full";
+    if (level > binWarningPct) return "nearFull";
+    return "normal";
   }, []);
 
-  const getBinOperationalStatus = React.useCallback((bin) => {
-    if (isBinOffline(bin)) return "offline";
-    const level = getBinLevel(bin);
-    if (level > 80) return "full";
-    if (level > 60) return "nearFull";
-    return "normal";
-  }, [getBinLevel, isBinOffline]);
-
-  const openPickupRoute = (bin) => {
-    const lat = bin.latitude || DEFAULT_CENTER[0];
-    const lng = bin.longitude || DEFAULT_CENTER[1];
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`, "_blank", "noopener,noreferrer");
-  };
-
-  // Filter & search bins
   const filteredBins = useMemo(() => {
-    let result = enrichedBins;
-
+    let result = allBins;
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      result = result.filter(bin =>
+      result = result.filter((bin) =>
         bin.name?.toLowerCase().includes(q) ||
         bin.location?.toLowerCase().includes(q)
       );
     }
-
     if (activeFilter !== "all") {
-      result = result.filter(bin => {
-        const level = getBinLevel(bin);
-        switch (activeFilter) {
-          case "empty": return level <= 60;
-          case "normal": return getBinOperationalStatus(bin) === "normal";
-          case "nearFull": return level > 60 && level <= 80;
-          case "full": return level > 80;
-          case "offline": return isBinOffline(bin);
-          default: return true;
-        }
+      result = result.filter((bin) => {
+        if (activeFilter === "offline") return isOffline(bin);
+        return operationalStatus(bin) === activeFilter;
       });
     }
-
     return result;
-  }, [enrichedBins, searchQuery, activeFilter, getBinLevel, getBinOperationalStatus, isBinOffline]);
+  }, [allBins, searchQuery, activeFilter, operationalStatus]);
 
-  const getGridSize = (zoomLevel) => {
-    if (zoomLevel >= 17) return 0; // No clustering at very high zoom
-    if (zoomLevel === 16) return 0.0015;
-    if (zoomLevel === 15) return 0.003;
-    if (zoomLevel === 14) return 0.006;
-    if (zoomLevel === 13) return 0.012;
-    return 0.024; // lower zooms
-  };
+  const mappedFiltered = useMemo(() => filteredBins.filter(hasCoords), [filteredBins]);
 
-  const getClusterAverageLevel = (clusterBins) => {
-    if (clusterBins.length === 0) return 0;
-    const sum = clusterBins.reduce((acc, bin) => acc + getBinLevel(bin), 0);
-    return Math.round(sum / clusterBins.length);
-  };
+  // Selected bin is derived from the latest data by ID, so poll updates
+  // refresh the detail panel instead of showing a stale snapshot object.
+  const activeBin = useMemo(
+    () => allBins.find((b) => b.id === activeBinId) || null,
+    [allBins, activeBinId]
+  );
 
-  const createClusterIcon = (binsInCluster) => {
-    const { L } = LeafletComponents;
-    const avgLevel = getClusterAverageLevel(binsInCluster);
-    const color = getBinLevelColor(avgLevel);
-    const count = binsInCluster.length;
-    
-    return L.divIcon({
-      className: "custom-cluster-marker",
-      html: `
-        <div style="
-          width: 42px;
-          height: 42px;
-          background: var(--bg-card);
-          border: 3px double ${color};
-          border-radius: 50%;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-          position: relative;
-        ">
-          <span style="
-            font-size: 13px;
-            font-weight: 800;
-            color: var(--text-main);
-            line-height: 1;
-          ">${count}</span>
-          <span style="
-            font-size: 8px;
-            font-weight: 600;
-            color: ${color};
-            font-family: 'JetBrains Mono', monospace;
-            line-height: 1;
-            margin-top: 2px;
-          ">${avgLevel}%</span>
-        </div>
-      `,
-      iconSize: [42, 42],
-      iconAnchor: [21, 21],
-    });
-  };
-
-  const clusteredItems = useMemo(() => {
-    const gridSize = getGridSize(zoom);
+  const clusters = useMemo(() => {
+    const gridSize = getGridSize(zoomBucket);
     if (gridSize === 0) {
-      return filteredBins.map(bin => ({
-        isCluster: false,
-        bin,
-        latitude: bin.latitude,
-        longitude: bin.longitude
-      }));
+      return mappedFiltered.map((bin) => ({ isCluster: false, bin, latitude: bin.latitude, longitude: bin.longitude }));
     }
-
-    const clusters = [];
-    filteredBins.forEach(bin => {
-      let foundCluster = null;
-      for (const cluster of clusters) {
-        const latDiff = Math.abs(cluster.latitude - bin.latitude);
-        const lngDiff = Math.abs(cluster.longitude - bin.longitude);
-        if (latDiff < gridSize && lngDiff < gridSize) {
-          foundCluster = cluster;
-          break;
-        }
-      }
-
-      if (foundCluster) {
-        foundCluster.bins.push(bin);
-        foundCluster.latitude = foundCluster.bins.reduce((sum, b) => sum + b.latitude, 0) / foundCluster.bins.length;
-        foundCluster.longitude = foundCluster.bins.reduce((sum, b) => sum + b.longitude, 0) / foundCluster.bins.length;
+    const groups = [];
+    for (const bin of mappedFiltered) {
+      const found = groups.find(
+        (g) => Math.abs(g.latitude - bin.latitude) < gridSize && Math.abs(g.longitude - bin.longitude) < gridSize
+      );
+      if (found) {
+        found.bins.push(bin);
+        found.latitude = found.bins.reduce((sum, b) => sum + b.latitude, 0) / found.bins.length;
+        found.longitude = found.bins.reduce((sum, b) => sum + b.longitude, 0) / found.bins.length;
       } else {
-        clusters.push({
-          isCluster: true,
-          bins: [bin],
-          latitude: bin.latitude,
-          longitude: bin.longitude
-        });
+        groups.push({ bins: [bin], latitude: bin.latitude, longitude: bin.longitude });
       }
-    });
+    }
+    return groups.map((g, i) =>
+      g.bins.length === 1
+        ? { isCluster: false, bin: g.bins[0], latitude: g.latitude, longitude: g.longitude }
+        : { isCluster: true, id: `cluster-${g.bins[0].id ?? i}`, bins: g.bins, latitude: g.latitude, longitude: g.longitude }
+    );
+  }, [mappedFiltered, zoomBucket]);
 
-    return clusters.map((c, i) => {
-      if (c.bins.length === 1) {
-        return {
-          isCluster: false,
-          bin: c.bins[0],
-          latitude: c.latitude,
-          longitude: c.longitude
-        };
-      }
-      return {
-        isCluster: true,
-        id: `cluster-${c.bins[0].id ?? i}`,
-        bins: c.bins,
-        latitude: c.latitude,
-        longitude: c.longitude
-      };
-    });
-  }, [filteredBins, zoom]);
-
-  // KPI calculations
   const kpiStats = useMemo(() => {
-    const total = enrichedBins.length;
-    const active = enrichedBins.filter(b => b.status === 'active').length;
-    const levels = enrichedBins.map(getBinLevel);
-    const avg = total > 0 ? Math.round(levels.reduce((a, b) => a + b, 0) / total) : 0;
-    const full = levels.filter(l => l > 80).length;
-    const offline = enrichedBins.filter(isBinOffline).length;
-    return { total, active, avg, full, offline };
-  }, [enrichedBins, getBinLevel, isBinOffline]);
+    const levels = allBins.map(computeBinLevel);
+    return {
+      total: allBins.length,
+      active: allBins.filter((b) => b.status === 'active').length,
+      avg: allBins.length > 0 ? Math.round(levels.reduce((a, b) => a + b, 0) / allBins.length) : 0,
+      full: levels.filter((l) => l > readRuntimeConfig().binCriticalPct).length,
+      offline: allBins.filter(isOffline).length,
+    };
+  }, [allBins]);
 
-  const createCustomIcon = (level) => {
-    const { L } = LeafletComponents;
+  const handleZoomBucket = useCallback((z) => {
+    const bucket = Math.floor(z);
+    setZoomBucket((prev) => (prev === bucket ? prev : bucket));
+  }, []);
+
+  const makeBinIcon = useCallback((level) => {
     const color = getBinLevelColor(level);
-    const pulseClass = level > 80 ? 'map-marker-pulse-danger' : level > 60 ? 'map-marker-pulse-warning' : 'map-marker-pulse-safe';
-    return L.divIcon({
+    const pulse = level > readRuntimeConfig().binCriticalPct ? 'map-marker-pulse-danger' : '';
+    return LeafletComponents.L.divIcon({
       className: "custom-bin-marker",
-      html: `
-        <div style="
-          width: 38px;
-          height: 38px;
-          background: var(--bg-card);
-          border: 2.5px solid ${color};
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.25);
-          animation: ${pulseClass} 2s infinite;
-          position: relative;
-        ">
-          <span style="
-            font-size: 10px;
-            font-weight: 700;
-            color: ${color};
-            font-family: 'JetBrains Mono', monospace;
-            line-height: 1;
-          ">${level}%</span>
-        </div>
-      `,
+      html: `<div style="width:38px;height:38px;background:var(--bg-card);border:2.5px solid ${color};border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.25);animation:${pulse} 2s infinite;position:relative;"><span style="font-size:10px;font-weight:700;color:${color};font-family:'JetBrains Mono',monospace;line-height:1;">${level}%</span></div>`,
       iconSize: [38, 38],
       iconAnchor: [19, 19],
     });
+  }, [LeafletComponents]);
+
+  const makeClusterIcon = useCallback((clusterBins) => {
+    const avg = Math.round(clusterBins.reduce((acc, b) => acc + computeBinLevel(b), 0) / clusterBins.length);
+    const color = getBinLevelColor(avg);
+    return LeafletComponents.L.divIcon({
+      className: "custom-cluster-marker",
+      html: `<div style="width:42px;height:42px;background:var(--bg-card);border:3px double ${color};border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,0.35);position:relative;"><span style="font-size:13px;font-weight:800;color:var(--text-main);line-height:1;">${clusterBins.length}</span><span style="font-size:8px;font-weight:600;color:${color};font-family:'JetBrains Mono',monospace;line-height:1;margin-top:2px;">${avg}%</span></div>`,
+      iconSize: [42, 42],
+      iconAnchor: [21, 21],
+    });
+  }, [LeafletComponents]);
+
+  // Memoized per level/cluster so poll re-renders reuse the same Leaflet
+  // icon instances instead of recreating DOM markers every 5 seconds.
+  const binIcons = useMemo(() => {
+    const icons = {};
+    if (!LeafletComponents) return icons;
+    for (const bin of mappedFiltered) {
+      const level = computeBinLevel(bin);
+      if (!(level in icons)) icons[level] = makeBinIcon(level);
+    }
+    return icons;
+  }, [LeafletComponents, mappedFiltered, makeBinIcon]);
+
+  const clusterIcons = useMemo(() => {
+    const icons = {};
+    if (!LeafletComponents) return icons;
+    for (const item of clusters) {
+      if (item.isCluster) icons[item.id] = makeClusterIcon(item.bins);
+    }
+    return icons;
+  }, [LeafletComponents, clusters, makeClusterIcon]);
+
+  const openPickupRoute = (bin) => {
+    const coords = coordsOf(bin);
+    if (!coords) return;
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${coords[0]},${coords[1]}`, "_blank", "noopener,noreferrer");
   };
 
-  const handleBinClick = (bin) => {
-    setActiveBin(bin);
+  const signalLabel = (rssi) => {
+    if (rssi === null || rssi === undefined) return "—";
+    if (rssi >= -50) return t('strong') || 'Kuat';
+    if (rssi >= -70) return t('good') || 'Sedang';
+    return t('weak') || 'Lemah';
   };
 
-  const mapCenter = activeBin
-    ? [activeBin.latitude || DEFAULT_CENTER[0], activeBin.longitude || DEFAULT_CENTER[1]]
-    : DEFAULT_CENTER;
+  const initialCenter = useMemo(
+    () => (withCoords.length > 0 ? coordsOf(withCoords[0]) : DEFAULT_CENTER),
+    [withCoords]
+  );
+  const fitPoints = useMemo(() => withCoords.map(coordsOf), [withCoords]);
+  const activeCoords = activeBin ? coordsOf(activeBin) : null;
 
   if (loadError) {
     return (
@@ -335,11 +301,9 @@ export default function PetaView({ bins }) {
     );
   }
 
-  // Loading state
   if (!isMounted || !LeafletComponents) {
     return (
       <div>
-        {/* KPI Shimmer */}
         <div className="map-kpi-strip">
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="map-kpi-card">
@@ -361,7 +325,7 @@ export default function PetaView({ bins }) {
     );
   }
 
-  const { MapContainer, TileLayer, Marker, Popup, Circle } = LeafletComponents;
+  const { MapContainer, TileLayer, Marker, Circle } = LeafletComponents;
 
   const filters = [
     { key: "all", label: t('filterAll'), activeClass: "active" },
@@ -371,9 +335,15 @@ export default function PetaView({ bins }) {
     { key: "offline", label: t('filterOffline'), activeClass: "active-danger" },
   ];
 
+  const activeBattery = activeBin ? batteryOf(activeBin) : null;
+  const activeRssi = activeBin ? rssiOf(activeBin) : null;
+  const activeOrg = activeBin ? orgPctOf(activeBin) : null;
+  const activeInorg = activeBin ? inorgPctOf(activeBin) : null;
+  const activeLevel = activeBin ? computeBinLevel(activeBin) : 0;
+  const activeStatus = activeBin ? operationalStatus(activeBin) : null;
+
   return (
     <div>
-      {/* KPI Strip */}
       <motion.div
         className="map-kpi-strip"
         initial={{ opacity: 0, y: -10 }}
@@ -389,7 +359,6 @@ export default function PetaView({ bins }) {
             <div className="map-kpi-label">{t('totalUnits')}</div>
           </div>
         </div>
-
         <div className="map-kpi-card">
           <div className="map-kpi-icon" style={{ background: 'rgba(16, 185, 129, 0.12)' }}>
             <Activity size={17} color="#10B981" />
@@ -399,7 +368,6 @@ export default function PetaView({ bins }) {
             <div className="map-kpi-label">{t('activeUnits')}</div>
           </div>
         </div>
-
         <div className="map-kpi-card">
           <div className="map-kpi-icon" style={{ background: 'rgba(245, 158, 11, 0.12)' }}>
             <Navigation size={17} color="#f59e0b" />
@@ -409,7 +377,6 @@ export default function PetaView({ bins }) {
             <div className="map-kpi-label">{t('avgCapacity')}</div>
           </div>
         </div>
-
         <div className="map-kpi-card">
           <div className="map-kpi-icon" style={{ background: 'rgba(239, 68, 68, 0.12)' }}>
             <AlertTriangle size={17} color="#ef4444" />
@@ -419,7 +386,6 @@ export default function PetaView({ bins }) {
             <div className="map-kpi-label">{t('fullUnits')}</div>
           </div>
         </div>
-
         <div className="map-kpi-card">
           <div className="map-kpi-icon" style={{ background: 'rgba(148, 163, 184, 0.12)' }}>
             <Zap size={17} color="var(--text-muted)" />
@@ -431,16 +397,13 @@ export default function PetaView({ bins }) {
         </div>
       </motion.div>
 
-      {/* Main Layout: Sidebar + Map */}
       <div className="map-main-layout">
-        {/* Sidebar */}
-        <motion.div
+        <motion.aside
           className="map-sidebar"
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.3, delay: 0.1 }}
         >
-          {/* Sidebar Header */}
           <div className="map-sidebar-header">
             <div className="map-sidebar-title">
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><MapPin size={16} color="var(--brand-organic)" /> {t('unitList')}</span>
@@ -458,12 +421,12 @@ export default function PetaView({ bins }) {
             </div>
           </div>
 
-          {/* Heatmap Toggle & Filter Chips */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 20px', marginBottom: 12 }}>
             <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.5px' }}>
               Filter
             </span>
             <button
+              type="button"
               onClick={() => setShowHeatmap(!showHeatmap)}
               style={{
                 background: showHeatmap ? 'rgba(139, 92, 246, 0.15)' : 'rgba(255, 255, 255, 0.03)',
@@ -471,26 +434,32 @@ export default function PetaView({ bins }) {
                 borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 600,
                 color: showHeatmap ? '#a78bfa' : 'var(--text-main)', cursor: 'pointer', transition: 'all 0.2s'
               }}
-              aria-label="Toggle Heatmap View"
+              aria-pressed={showHeatmap}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Flame size={16} color={showHeatmap ? "#f97316" : "var(--text-muted)"} /> {showHeatmap ? 'Heatmap Aktif' : 'Tampilan Heatmap'}</span>
             </button>
           </div>
 
-          <div className="map-filter-chips">
+          <div className="map-filter-chips" role="group" aria-label="Filter status unit">
             {filters.map(f => (
               <button
                 key={f.key}
+                type="button"
                 className={`map-filter-chip ${activeFilter === f.key ? f.activeClass : ''}`}
                 onClick={() => setActiveFilter(f.key)}
-                aria-label={`Filter stasiun: ${f.label}`}
+                aria-pressed={activeFilter === f.key}
               >
                 {f.label}
               </button>
             ))}
           </div>
 
-          {/* Bin List */}
+          {withoutCoordsCount > 0 && (
+            <div className="map-nocoords-notice">
+              {withoutCoordsCount} unit tanpa koordinat tidak ditampilkan di peta.
+            </div>
+          )}
+
           <div className="map-bin-list">
             {filteredBins.length === 0 ? (
               <div className="map-empty-state">
@@ -501,16 +470,17 @@ export default function PetaView({ bins }) {
               </div>
             ) : (
               filteredBins.map((bin, index) => {
-                const level = getBinLevel(bin);
+                const level = computeBinLevel(bin);
                 const color = getBinLevelColor(level);
-                const isSelected = activeBin?.id === bin.id;
+                const isSelected = activeBinId === bin.id;
+                const opStatus = operationalStatus(bin);
                 return (
-                  <motion.div
+                  <button
                     key={bin.id ?? index}
+                    type="button"
                     className={`map-bin-item ${isSelected ? 'selected' : ''}`}
-                    onClick={() => handleBinClick(bin)}
-                    whileTap={{ scale: 0.98 }}
-                    layout
+                    onClick={() => setActiveBinId(bin.id)}
+                    aria-pressed={isSelected}
                   >
                     <div className="map-bin-item-header">
                       <div className="map-bin-item-name">
@@ -523,8 +493,9 @@ export default function PetaView({ bins }) {
                       <MapPin size={10} />
                       {bin.location || t('noLocation')}
                     </div>
-                    <div className={`map-bin-operational-status status-${getBinOperationalStatus(bin)}`}>
-                      {t(`status_${getBinOperationalStatus(bin)}`)}
+                    <div className={`map-bin-operational-status status-${opStatus}`}>
+                      {t(`status_${opStatus}`)}
+                      {!hasCoords(bin) && <span className="map-bin-nocoords">Tanpa koordinat</span>}
                     </div>
                     <div className="map-bin-item-stats">
                       <div className="map-bin-item-bar-wrapper">
@@ -536,47 +507,45 @@ export default function PetaView({ bins }) {
                         </div>
                       </div>
                     </div>
-                  </motion.div>
+                  </button>
                 );
               })
             )}
           </div>
 
-          {/* Sidebar Footer */}
           <div className="map-sidebar-footer">
             <div className="map-sidebar-stat">
               <div className="map-sidebar-stat-value" style={{ color: 'var(--brand-organic)' }}>
-                {enrichedBins.filter(b => getBinLevel(b) <= 60).length}
+                {allBins.filter(b => computeBinLevel(b) <= readRuntimeConfig().binWarningPct).length}
               </div>
               <div className="map-sidebar-stat-label">{t('safe')}</div>
             </div>
             <div className="map-sidebar-stat">
               <div className="map-sidebar-stat-value" style={{ color: '#f59e0b' }}>
-                {enrichedBins.filter(b => { const l = getBinLevel(b); return l > 60 && l <= 80; }).length}
+                {allBins.filter(b => { const l = computeBinLevel(b); const c = readRuntimeConfig(); return l > c.binWarningPct && l <= c.binCriticalPct; }).length}
               </div>
               <div className="map-sidebar-stat-label">{t('nearFull')}</div>
             </div>
             <div className="map-sidebar-stat">
               <div className="map-sidebar-stat-value" style={{ color: '#ef4444' }}>
-                {enrichedBins.filter(b => getBinLevel(b) > 80).length}
+                {allBins.filter(b => computeBinLevel(b) > readRuntimeConfig().binCriticalPct).length}
               </div>
               <div className="map-sidebar-stat-label">{t('full')}</div>
             </div>
           </div>
-        </motion.div>
+        </motion.aside>
 
-        {/* Map Container */}
-        <motion.div
+        <motion.section
           className={`map-container-wrapper ${isDarkMode ? 'dark-map-tiles' : ''}`}
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.3, delay: 0.15 }}
-          style={{ borderRadius: 14, overflow: 'hidden' }}
+          aria-label="Peta sebaran unit"
         >
           <MapContainer
-            center={DEFAULT_CENTER}
+            center={initialCenter}
             zoom={15}
-            style={{ height: "100%", width: "100%", background: isDarkMode ? '#1a1a2e' : '#f8fafc', borderRadius: 14 }}
+            style={{ height: "100%", width: "100%", background: isDarkMode ? '#1a1a2e' : '#f8fafc' }}
             zoomControl={true}
           >
             <TileLayer
@@ -584,17 +553,18 @@ export default function PetaView({ bins }) {
               url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
             />
             <ResizeMapController LeafletComponents={LeafletComponents} />
-            <ChangeView LeafletComponents={LeafletComponents} center={mapCenter} zoom={activeBin ? 17 : 15} />
-            <MapEventsController LeafletComponents={LeafletComponents} onZoomChange={setZoom} />
+            <FitOnceController LeafletComponents={LeafletComponents} points={fitPoints} />
+            <SelectionController LeafletComponents={LeafletComponents} target={activeCoords} targetKey={activeBinId} />
+            <MapEventsController LeafletComponents={LeafletComponents} onZoomBucketChange={handleZoomBucket} />
 
             {!showHeatmap ? (
-              clusteredItems.map((item, index) => {
+              clusters.map((item, index) => {
                 if (item.isCluster) {
                   return (
                     <Marker
                       key={item.id ?? `cluster-${index}`}
                       position={[item.latitude, item.longitude]}
-                      icon={createClusterIcon(item.bins)}
+                      icon={clusterIcons[item.id]}
                       eventHandlers={{
                         click: (e) => {
                           const map = e.target._map;
@@ -606,103 +576,36 @@ export default function PetaView({ bins }) {
                     />
                   );
                 }
-
                 const { bin } = item;
-                const level = getBinLevel(bin);
+                const level = computeBinLevel(bin);
                 return (
                   <Marker
                     key={bin.id ?? `marker-${index}`}
                     position={[bin.latitude, bin.longitude]}
-                    icon={createCustomIcon(level)}
+                    icon={binIcons[level]}
                     eventHandlers={{
-                      click: () => handleBinClick(bin),
+                      click: () => setActiveBinId(bin.id),
                     }}
-                  >
-                    <Popup>
-                      <div className="map-popup-content">
-                        <div className="map-popup-title">{bin.name}</div>
-                        <div className="map-popup-location">
-                          <MapPin size={10} />
-                          {bin.location || t('noLocation')}
-                        </div>
-                        <div className="map-popup-stats">
-                          <div className="map-popup-stat-row">
-                            <div className="map-popup-stat-icon" style={{ background: 'rgba(16, 185, 129, 0.1)' }}>
-                              <Trash2 size={14} color="var(--brand-organic)" />
-                            </div>
-                            <div>
-                              <div className="map-popup-stat-label">{t('capacity')}</div>
-                              <div className="map-popup-stat-value" style={{ color: getBinLevelColor(level) }}>{level}%</div>
-                            </div>
-                          </div>
-                          <div className="map-popup-stat-row">
-                            <div className="map-popup-stat-icon" style={{ background: 'rgba(245, 158, 11, 0.1)' }}>
-                              <Battery size={14} color="#f59e0b" />
-                            </div>
-                            <div>
-                              <div className="map-popup-stat-label">{t('battery')}</div>
-                              <div className="map-popup-stat-value">{bin.battery_pct ?? bin.latest_reading?.battery_pct ?? 100}%</div>
-                            </div>
-                          </div>
-                          <div className="map-popup-stat-row">
-                            <div className="map-popup-stat-icon" style={{ background: 'rgba(34, 211, 238, 0.1)' }}>
-                              <Zap size={14} color="#22d3ee" />
-                            </div>
-                            <div>
-                              <div className="map-popup-stat-label">{t('signal')}</div>
-                              <div className="map-popup-stat-value">
-                                {getSignalStatus(bin.wifi_rssi_dbm ?? bin.latest_reading?.wifi_rssi_dbm)}
-                                <span style={{ fontSize: 10, color: 'var(--text-muted)', marginLeft: 4 }}>
-                                  ({bin.wifi_rssi_dbm ?? bin.latest_reading?.wifi_rssi_dbm ?? -50} dBm)
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="map-popup-bar">
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                            <span style={{ color: 'var(--text-muted)' }}>{t('level')}</span>
-                            <span style={{ fontWeight: 600, color: getBinLevelColor(level) }}>{level}%</span>
-                          </div>
-                        <div className="map-popup-bar-track">
-                            <div className="map-popup-bar-fill" style={{ width: `${level}%`, background: getBinLevelColor(level) }} />
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="map-route-button"
-                          onClick={() => openPickupRoute(bin)}
-                        >
-                          <Navigation size={13} />
-                          {t('createRoute')}
-                        </button>
-                      </div>
-                    </Popup>
-                  </Marker>
+                  />
                 );
               })
             ) : (
-              enrichedBins.map((bin, index) => {
-                const level = getBinLevel(bin);
-                const color = level > 80 ? '#ef4444' : level > 60 ? '#f59e0b' : 'var(--brand-organic)';
+              mappedFiltered.map((bin, index) => {
+                const level = computeBinLevel(bin);
+                const { binWarningPct, binCriticalPct } = readRuntimeConfig();
+                const color = level > binCriticalPct ? '#ef4444' : level > binWarningPct ? '#f59e0b' : 'var(--brand-organic)';
                 return (
                   <Circle
                     key={`heatmap-${bin.id ?? index}`}
                     center={[bin.latitude, bin.longitude]}
-                    radius={180} // 180 meters radius
-                    pathOptions={{
-                      fillColor: color,
-                      fillOpacity: 0.45,
-                      color: 'transparent',
-                      weight: 0
-                    }}
+                    radius={180}
+                    pathOptions={{ fillColor: color, fillOpacity: 0.45, color: 'transparent', weight: 0 }}
                   />
                 );
               })
             )}
           </MapContainer>
 
-          {/* Legend Overlay */}
           <motion.div
             className="map-legend"
             initial={{ opacity: 0, y: 10 }}
@@ -726,7 +629,6 @@ export default function PetaView({ bins }) {
             </div>
           </motion.div>
 
-          {/* Detail Panel */}
           <AnimatePresence>
             {activeBin && (
               <motion.div
@@ -744,46 +646,43 @@ export default function PetaView({ bins }) {
                       {activeBin.location || t('noLocation')}
                     </div>
                   </div>
-                  <button className="map-detail-close" onClick={() => setActiveBin(null)}>
+                  <button className="map-detail-close" onClick={() => setActiveBinId(null)} aria-label="Tutup detail">
                     <X size={14} />
                   </button>
                 </div>
 
-                {/* Metric Cards */}
                 <div className="map-detail-grid">
                   <div className="map-detail-metric">
                     <div className="map-detail-metric-label">{t('battery')}</div>
                     <div className="map-detail-metric-value" style={{ color: '#f59e0b' }}>
-                      {activeBin.battery_pct ?? activeBin.latest_reading?.battery_pct ?? 100}%
+                      {activeBattery === null ? "—" : `${activeBattery}%`}
                     </div>
                   </div>
                   <div className="map-detail-metric">
                     <div className="map-detail-metric-label">{t('signal')}</div>
                     <div className="map-detail-metric-value" style={{ color: '#22d3ee' }}>
-                      {getSignalStatus(activeBin.wifi_rssi_dbm ?? activeBin.latest_reading?.wifi_rssi_dbm)}
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 4 }}>
-                        ({activeBin.wifi_rssi_dbm ?? activeBin.latest_reading?.wifi_rssi_dbm ?? -50} dBm)
-                      </span>
+                      {signalLabel(activeRssi)}
+                      {activeRssi !== null && (
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 4 }}>
+                          ({activeRssi} dBm)
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                {/* Organic / Inorganic Bars */}
                 <div className="map-detail-bars">
                   <div className="map-detail-bar-item">
                     <div className="map-detail-bar-header">
                       <span className="map-detail-bar-label">{t('organic')}</span>
                       <span className="map-detail-bar-value" style={{ color: 'var(--brand-organic)' }}>
-                        {activeBin.latest_reading?.volume_organic_pct ?? 0}%
+                        {activeOrg === null ? "—" : `${Math.round(activeOrg)}%`}
                       </span>
                     </div>
                     <div className="map-detail-bar-track">
                       <div
                         className="map-detail-bar-fill"
-                        style={{
-                          width: `${activeBin.latest_reading?.volume_organic_pct ?? 0}%`,
-                          background: 'var(--brand-organic)'
-                        }}
+                        style={{ width: `${activeOrg ?? 0}%`, background: 'var(--brand-organic)' }}
                       />
                     </div>
                   </div>
@@ -791,40 +690,31 @@ export default function PetaView({ bins }) {
                     <div className="map-detail-bar-header">
                       <span className="map-detail-bar-label">{t('inorganic')}</span>
                       <span className="map-detail-bar-value" style={{ color: 'var(--brand-inorganic)' }}>
-                        {activeBin.latest_reading?.volume_inorganic_pct ?? 0}%
+                        {activeInorg === null ? "—" : `${Math.round(activeInorg)}%`}
                       </span>
                     </div>
                     <div className="map-detail-bar-track">
                       <div
                         className="map-detail-bar-fill"
-                        style={{
-                          width: `${activeBin.latest_reading?.volume_inorganic_pct ?? 0}%`,
-                          background: 'var(--brand-inorganic)'
-                        }}
+                        style={{ width: `${activeInorg ?? 0}%`, background: 'var(--brand-inorganic)' }}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Status Indicator */}
-                {(() => {
-                  const level = getBinLevel(activeBin);
-                  const statusClass = level > 80 ? 'status-danger' : level > 60 ? 'status-warning' : 'status-safe';
-                  const statusText = level > 80 ? t('full') : level > 60 ? t('nearFull') : t('safe');
-                  return (
-                    <div className={`map-detail-status ${statusClass}`}>
-                      {level > 80 ? <AlertTriangle size={14} /> : level > 60 ? <AlertTriangle size={14} /> : <Activity size={14} />}
-                      {statusText}
-                    </div>
-                  );
-                })()}
+                <div className={`map-detail-status ${activeStatus === 'full' || activeStatus === 'offline' ? 'status-danger' : activeStatus === 'nearFull' ? 'status-warning' : 'status-safe'}`}>
+                  {(activeStatus === 'full' || activeStatus === 'nearFull') ? <AlertTriangle size={14} /> : <Activity size={14} />}
+                  {t(`status_${activeStatus}`)}
+                </div>
 
                 <div className="map-detail-actions">
-                  <button type="button" className="map-route-button" onClick={() => openPickupRoute(activeBin)}>
-                    <Navigation size={14} />
-                    {t('createRoute')}
-                  </button>
-                  <button type="button" className="map-secondary-button" onClick={() => setActiveFilter(getBinOperationalStatus(activeBin))}>
+                  {hasCoords(activeBin) && (
+                    <button type="button" className="map-route-button" onClick={() => openPickupRoute(activeBin)}>
+                      <Navigation size={14} />
+                      {t('createRoute')}
+                    </button>
+                  )}
+                  <button type="button" className="map-secondary-button" onClick={() => setActiveFilter(activeStatus)}>
                     <Activity size={14} />
                     {t('filterSimilar')}
                   </button>
@@ -832,7 +722,7 @@ export default function PetaView({ bins }) {
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.div>
+        </motion.section>
       </div>
 
       <style jsx global>{`
@@ -840,16 +730,6 @@ export default function PetaView({ bins }) {
           0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
           70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
           100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-        }
-        @keyframes map-marker-pulse-warning {
-          0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
-          70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
-        }
-        @keyframes map-marker-pulse-safe {
-          0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.3); }
-          70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
         }
       `}</style>
     </div>
