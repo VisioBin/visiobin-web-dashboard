@@ -238,7 +238,7 @@ export default function PemantauanView() {
                           <>
                             <LiveCameraImg
                               src={streamUrl}
-                              alt={`${s.zone} Live Camera`}
+                              alt="Live Camera"
                               style={{
                                 position: 'absolute',
                                 width: '100%',
