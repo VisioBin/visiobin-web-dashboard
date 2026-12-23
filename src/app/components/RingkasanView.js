@@ -624,7 +624,6 @@ export default React.memo(function RingkasanView({
           b: (chunks) => <b>{chunks}</b>
         }),
         type: 'muted',
-        icon: <Activity size={16} />
       };
     }
     
@@ -637,7 +636,6 @@ export default React.memo(function RingkasanView({
           b: (chunks) => <b>{chunks}</b>
         }),
         type: 'warning',
-        icon: <TrendingUp size={16} />
       };
     }
     return {
@@ -647,7 +645,6 @@ export default React.memo(function RingkasanView({
         b: (chunks) => <b>{chunks}</b>
       }),
       type: 'success',
-      icon: <Sparkles size={16} />
     };
   };
 
@@ -677,39 +674,14 @@ export default React.memo(function RingkasanView({
         className="card insight-card"
         style={{ 
           marginBottom: 24, 
-          background: "linear-gradient(90deg, var(--bg-card) 0%, var(--bg-hover) 100%)",
-          border: "1px solid var(--border-color)",
           display: "flex",
           alignItems: "center",
           gap: 16,
           padding: "16px 24px"
         }}
       >
-        <div style={{ 
-          width: 40, 
-          height: 40, 
-          borderRadius: 12, 
-          background: insight.type === 'success'
-            ? "rgba(16,185,129,0.1)"
-            : insight.type === 'warning'
-              ? "rgba(245,158,11,0.1)"
-              : "rgba(148,163,184,0.1)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: insight.type === 'success' ? "var(--brand-organic)" : insight.type === 'warning' ? "#f59e0b" : "var(--text-muted)"
-        }}>
-          {insight.icon}
-        </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)" }}>{t('ai_insight_title')}</span>
-            <div style={{ width: 4, height: 4, borderRadius: "50%", background: "var(--border-hover)" }} />
-            <span style={{ fontSize: 11, color: "var(--brand-organic)", fontWeight: 600 }}>{t('just_now')}</span>
-          </div>
-          <div style={{ fontSize: 14, color: "var(--text-main)", lineHeight: 1.5 }}>
-            {insight.text}
-          </div>
+        <div style={{ flex: 1, fontSize: 14, color: "var(--text-main)", lineHeight: 1.5 }}>
+          {insight.text}
         </div>
         <button 
           onClick={() => setAnalysisDetailOpen(true)}
@@ -865,8 +837,6 @@ export default React.memo(function RingkasanView({
           className="glass-card hover-elevate"
           style={{ 
             padding: '14px 16px',
-            border: '1px solid rgba(16, 185, 129, 0.2)',
-            background: 'linear-gradient(135deg, var(--glass-bg) 0%, rgba(16, 185, 129, 0.05) 100%)',
             position: 'relative',
             overflow: 'hidden',
             cursor: 'pointer'
@@ -1262,10 +1232,7 @@ export default React.memo(function RingkasanView({
       
 
       {/* Configuration Toolbar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
-        <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-          {locale === 'id' ? 'Ringkasan Dashboard' : 'Dashboard Summary'}
-        </h2>
+      <div className="hide-on-mobile" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 24 }}>
         <div style={{ display: 'flex', gap: 12 }}>
           <button 
             onClick={startTour}
