@@ -74,21 +74,6 @@ export default function AlertBell({ alerts, unreadCount, onMarkRead, onMarkAllRe
       {open && (
         <div
           className="alert-dropdown"
-          style={{
-            position: "absolute",
-            top: "calc(100% + 8px)",
-            right: 0,
-            width: 380,
-            maxHeight: 480,
-            background: "var(--bg-card)",
-            border: "1px solid var(--border-color)",
-            borderRadius: 12,
-            boxShadow: "0 16px 48px rgba(0,0,0,0.2)",
-            zIndex: 100,
-            display: "flex",
-            flexDirection: "column",
-            animation: "alertDropIn 0.2s ease",
-          }}
         >
           {/* Header */}
           <div
@@ -208,7 +193,7 @@ export default function AlertBell({ alerts, unreadCount, onMarkRead, onMarkAllRe
                             style={{
                               fontSize: 13,
                               fontWeight: alert.is_read ? 400 : 600,
-                              color: alert.is_read ? "var(--text-muted)" : "#fff",
+                              color: alert.is_read ? "var(--text-muted)" : "var(--text-main)",
                               marginBottom: 4,
                             }}
                           >
@@ -234,7 +219,7 @@ export default function AlertBell({ alerts, unreadCount, onMarkRead, onMarkAllRe
                             <span>·</span>
                             <span>{timeAgo(alert.created_at)}</span>
                           </div>
-                          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, marginTop: 10 }}>
+                          <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(0, 1fr)", gap: 6, marginTop: 10 }}>
                             <button
                               type="button"
                               onClick={(e) => {
