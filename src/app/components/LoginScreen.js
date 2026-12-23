@@ -120,6 +120,10 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
 
       <div className="login-form-pane" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, background: 'var(--bg-page)' }}>
         <div style={{ width: '100%', maxWidth: 360 }}>
+          <div className="login-brand">
+            <span className="login-logo" aria-hidden="true" />
+            VisioBIN
+          </div>
           <h1 style={{ fontSize: 26, fontWeight: 600, color: 'var(--text-main)', letterSpacing: 0, marginBottom: 8 }}>
             Masuk dengan aman
           </h1>
@@ -129,12 +133,14 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 8, fontWeight: 500 }}>
+              <label htmlFor="login-username" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 8, fontWeight: 500 }}>
                 Nama Pengguna
               </label>
               <input
                 type="text"
                 value={loginForm.username}
+                id="login-username"
+                autoComplete="username"
                 onChange={e => setLoginForm(p => ({ ...p, username: e.target.value }))}
                 style={{ width: '100%', padding: '12px 14px', background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 8, color: 'var(--text-main)', fontSize: 14, outline: 'none' }}
                 placeholder="admin"
@@ -143,12 +149,14 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 8, fontWeight: 500 }}>
+              <label htmlFor="login-password" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginBottom: 8, fontWeight: 500 }}>
                 Kata Sandi
               </label>
               <input
                 type="password"
                 value={loginForm.password}
+                id="login-password"
+                autoComplete="current-password"
                 onChange={e => setLoginForm(p => ({ ...p, password: e.target.value }))}
                 style={{ width: '100%', padding: '12px 14px', background: 'var(--bg-hover)', border: '1px solid var(--border-color)', borderRadius: 8, color: 'var(--text-main)', fontSize: 14, outline: 'none' }}
                 placeholder="********"
@@ -172,6 +180,7 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
 
             <button
               type="submit"
+              className="login-submit"
               disabled={loginForm.loading}
               style={{
                 width: '100%',
@@ -220,6 +229,7 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
 
             <Link
               href="/apidocs"
+              className="login-docs"
               style={{
                 width: '100%',
                 padding: '14px',
@@ -243,7 +253,7 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
             </Link>
           </form>
 
-          <div style={{
+          <div className="login-note" style={{
             marginTop: 40,
             borderTop: '1px solid var(--border-color)',
             paddingTop: 24,
@@ -270,8 +280,8 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
             >
               <HelpCircle size={14} /> Pusat Bantuan
             </Link>
-            <div style={{ width: 1, height: 12, background: 'var(--border-color)' }} />
-            <a href="#" style={{ color: 'var(--text-muted)', fontSize: 12, textDecoration: 'none' }}>
+            <div className="login-contact" style={{ width: 1, height: 12, background: 'var(--border-color)' }} />
+            <a className="login-contact" href="#" style={{ color: 'var(--text-muted)', fontSize: 12, textDecoration: 'none' }}>
               Kontak Kami
             </a>
           </div>

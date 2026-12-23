@@ -417,6 +417,24 @@ button,
   transition: all 0.2s ease;
 }
 
+.login-brand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.login-logo {
+  width: 32px;
+  height: 32px;
+  background: var(--text-main);
+  mask: url(/logo.png) center / contain no-repeat;
+  mask-mode: luminance;
+}
+
 .sidebar-close {
   display: none;
   background: none;
@@ -2284,9 +2302,17 @@ div#driver-page-overlay {
     width: 100%;
   }
 
+  /* dvh: 100vh di HP ikut menghitung bilah alamat, jadi halaman bisa digeser */
   .login-shell {
     flex-direction: column;
-    overflow-y: auto;
+    height: 100dvh;
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
+  .login-shell > button {
+    top: 20px !important;
+    right: 24px !important;
   }
 
   .login-hero {
@@ -2294,6 +2320,98 @@ div#driver-page-overlay {
   }
 
   .login-form-pane {
-    padding: 80px 24px 24px !important;
+    align-items: flex-start !important;
+    padding: 68px 24px 16px !important;
+    min-height: 0;
+    /* hanya bergulir kalau layar terlalu pendek, supaya tombol tidak terpotong */
+    overflow-y: auto;
+  }
+
+  /* margin auto menengahkan tanpa memotong bagian atas saat isinya lebih tinggi */
+  .login-form-pane > div {
+    margin: auto 0;
+  }
+
+  .login-shell h1,
+  .login-shell h1 + p {
+    text-align: center;
+  }
+
+  .login-shell form {
+    gap: 14px !important;
+  }
+
+  .login-brand {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+
+  .login-shell h1 + p {
+    margin-bottom: 20px !important;
+  }
+
+  /* di bawah 16px iOS memperbesar halaman saat input diketuk */
+  .login-shell input {
+    font-size: 16px !important;
+    min-height: 52px;
+    border-radius: 12px !important;
+  }
+
+  .login-shell button {
+    font-family: inherit;
+  }
+
+  .login-shell form button,
+  .login-docs {
+    min-height: 52px;
+    border-radius: 12px !important;
+  }
+
+  .login-submit {
+    background: var(--brand-organic) !important;
+    color: var(--bg-page) !important;
+  }
+
+  .login-docs {
+    background: none !important;
+    border: none !important;
+    margin-top: -8px;
+  }
+
+  .login-note,
+  .login-contact {
+    display: none !important;
+  }
+
+  .login-note + div {
+    margin-top: 4px !important;
+  }
+}
+
+/* HP pendek (mis. iPhone SE) */
+@media (max-width: 768px) and (max-height: 720px) {
+  .login-shell h1 + p {
+    display: none;
+  }
+
+  .login-shell h1 {
+    margin-bottom: 16px !important;
+  }
+
+  .login-shell input,
+  .login-shell form button,
+  .login-docs {
+    min-height: 44px;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+  }
+
+  .login-shell form {
+    gap: 10px !important;
+  }
+
+  .login-submit {
+    margin-top: 4px !important;
   }
 }
