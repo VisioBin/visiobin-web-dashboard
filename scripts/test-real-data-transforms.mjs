@@ -193,3 +193,13 @@ assert.equal(mergeRuntimeConfig({ autoRefresh: "yes" }).autoRefresh, DEFAULT_RUN
 assert.equal(mergeRuntimeConfig("garbage").pollAlerts, DEFAULT_RUNTIME_CONFIG.pollAlerts);
 
 console.log("realDataTransforms checks passed");
+
+{
+  const { cameraSrc } = await import("../src/app/utils/session.mjs");
+  const api = "https://x.test/api/v1";
+  const check = (got, want) => { if (got !== want) throw new Error(`cameraSrc: ${got} !== ${want}`); };
+  check(cameraSrc("https://x.test/camera/stream", api, "a b"), "https://x.test/camera/stream?token=a+b");
+  check(cameraSrc("http://192.168.1.10/stream", api, "t"), "http://192.168.1.10/stream");
+  check(cameraSrc("https://x.test/camera/stream", api, ""), "https://x.test/camera/stream");
+  console.log("cameraSrc ok");
+}

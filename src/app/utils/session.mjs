@@ -12,3 +12,13 @@ export function parseJsonOrNull(text) {
     return null;
   }
 }
+
+/** <img> cannot send headers, so a same-origin camera gets the JWT as ?token=. */
+export function cameraSrc(src, apiBase, token) {
+  if (!token || !URL.canParse(src) || !URL.canParse(apiBase)) return src;
+  const url = new URL(src);
+  // never hand the token to another host (e.g. a camera on the LAN)
+  if (url.origin !== new URL(apiBase).origin) return src;
+  url.searchParams.set("token", token);
+  return url.href;
+}
