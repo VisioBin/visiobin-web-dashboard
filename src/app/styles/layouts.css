@@ -285,10 +285,6 @@ h3 {
     transform: translateX(0);
   }
 
-  .sidebar-overlay {
-    display: block;
-  }
-
   /* Bottom navigation for mobile */
   .bottom-nav {
     display: flex;

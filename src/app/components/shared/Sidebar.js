@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  ChevronLeft, ChevronRight, SquareTerminal, BarChart, Settings2, Trash2,
+  ChevronLeft, ChevronRight, X, SquareTerminal, BarChart, Settings2, Trash2,
   Cpu, Search, Box, History,
   Users, LogOut, Video, TrendingUp, FileText,
   Sun, Moon, MapPin, Database, Activity, MessageSquare
@@ -167,6 +167,14 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
         </button>
         <button
+          type="button"
+          className="sidebar-close"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Tutup menu"
+        >
+          <X size={20} />
+        </button>
+        <button
           onClick={toggleCollapse}
           className="desktop-only hide-print"
           style={{
@@ -213,6 +221,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
       </div>
 
       <nav
+        onClick={(e) => e.target.closest("a") && setSidebarOpen(false)}
         style={{ flex: 1, overflowY: "auto", marginRight: -8, paddingRight: 8 }}
         className="hide-scrollbar"
       >
@@ -336,7 +345,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleThem
                 height: 28,
                 borderRadius: "50%",
                 background:
-                  isGuest ? "#4b5563" : "linear-gradient(135deg, var(--brand-inorganic), var(--brand-organic))",
+                  isGuest ? "#4b5563" : "var(--brand-inorganic)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",

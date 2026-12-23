@@ -165,20 +165,22 @@ export default function Header({ setSidebarOpen }) {
             </span>
           </div>
 
-          <div
-            className="card"
-            style={{
-              padding: "8px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <MetaIcon size={16} color={meta.color} />
-            <span style={{ fontSize: 13, fontWeight: 500 }}>
-              {meta.badge}
-            </span>
-          </div>
+          {viewKey === "ringkasan" && (
+            <div
+              className="card"
+              style={{
+                padding: "8px 16px",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <MetaIcon size={16} color={meta.color} />
+              <span style={{ fontSize: 13, fontWeight: 500 }}>
+                {meta.badge}
+              </span>
+            </div>
+          )}
 
           <div className="desktop-only">
             <AlertBell
