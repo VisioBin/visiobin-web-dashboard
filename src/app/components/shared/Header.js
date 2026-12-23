@@ -129,7 +129,7 @@ export default function Header({ setSidebarOpen }) {
           <DataFreshness lastUpdated={lastUpdated} error={dashError} />
         </div>
 
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <div className="header-actions" style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <LanguageSwitcher />
           <LiveClock />
 
