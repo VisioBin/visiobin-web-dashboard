@@ -234,7 +234,7 @@ export default function HelpCenterView() {
     <div className="view-transition">
       <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 60 }}>
         {/* Sticky Sidebar Navigation with Scroll Spy */}
-        <div style={{ position: "sticky", top: 120, height: "fit-content" }}>
+        <div className="docs-nav" style={{ position: "sticky", top: 120, height: "fit-content" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {[
               { id: "faq", label: "FAQ", icon: <HelpCircle size={16} />, color: "#10b981" },

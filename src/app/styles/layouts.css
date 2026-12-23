@@ -315,7 +315,7 @@ h3 {
 
   /* Secara paksa ubah SEMUA inline grid (termasuk yang diset via React style={{}}) menjadi 1 kolom di HP */
   [style*="grid-template-columns"] {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .card {
@@ -324,12 +324,6 @@ h3 {
 
   .time-badge {
     display: none;
-  }
-
-  /* Alert dropdown responsive */
-  .alert-dropdown {
-    width: calc(100vw - 32px) !important;
-    right: -8px !important;
   }
 
 }

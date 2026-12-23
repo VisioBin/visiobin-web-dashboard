@@ -7,11 +7,11 @@ import { APP_CONFIG } from "../config/appConfig";
 import { DEFAULT_RUNTIME_CONFIG, mergeRuntimeConfig } from "../utils/runtimeConfig.mjs";
 
   const InputRow = ({ icon: Icon, label, desc, children }) => (
-    <div style={{
+    <div className="wrap-mobile" style={{
       display: "flex", justifyContent: "space-between", alignItems: "center",
       padding: "14px 0", borderBottom: "1px solid var(--border-color)",
     }}>
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flex: 1 }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flex: "1 1 220px" }}>
         <div style={{ width: 32, height: 32, borderRadius: 8, background: "var(--bg-hover)", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Icon size={15} color="var(--text-muted)" />
         </div>
@@ -107,7 +107,7 @@ export default function ConfigView() {
           <InputRow icon={Database} label="API Base URL" desc="Dari env build (NEXT_PUBLIC_API_URL) — ubah lewat .env dan build ulang, tidak bisa diubah di sini">
             <input type="text" value={APP_CONFIG.apiBaseUrl} readOnly
               style={{
-                width: 280, padding: "6px 12px", background: "var(--bg-page)",
+                width: 280, maxWidth: "100%", padding: "6px 12px", background: "var(--bg-page)",
                 border: "1px solid var(--border-color)", borderRadius: 6, color: "var(--text-muted)",
                 fontSize: 13, outline: "none", fontFamily: "JetBrains Mono, monospace",
               }}

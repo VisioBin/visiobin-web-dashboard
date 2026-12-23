@@ -389,6 +389,7 @@ const EndpointCard = ({ endpoint }) => {
       }}
     >
       <div 
+        className="wrap-mobile"
         onClick={() => setExpanded(!expanded)}
         style={{ 
           padding: "18px 24px", 
@@ -412,7 +413,7 @@ const EndpointCard = ({ endpoint }) => {
         }}>
           {endpoint.method}
         </div>
-        <div className="mono" style={{ fontSize: 14, fontWeight: 600, flex: 1, color: "var(--text-main)", letterSpacing: "-0.2px" }}>
+        <div className="mono" style={{ fontSize: 14, fontWeight: 600, flex: 1, minWidth: 0, wordBreak: "break-all", color: "var(--text-main)", letterSpacing: "-0.2px" }}>
           {endpoint.path}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -529,7 +530,7 @@ export default function ApiDocsView() {
             Gunakan panduan ini untuk mengintegrasikan perangkat IoT, aplikasi mobile, atau layanan pihak ketiga dengan ekosistem VisioBin.
           </p>
           
-          <div style={{ display: "flex", gap: 24, marginTop: 24 }}>
+          <div className="wrap-mobile" style={{ display: "flex", gap: 24, marginTop: 24, wordBreak: "break-all" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)" }}>BASE URL</div>
               <div className="mono" style={{ background: "rgba(0,0,0,0.3)", padding: "6px 12px", borderRadius: 8, fontSize: 12, border: "1px solid var(--border-color)", color: "var(--brand-organic)" }}>
@@ -549,7 +550,7 @@ export default function ApiDocsView() {
 
       <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 40, alignItems: "start" }}>
         {/* Advanced Navigation Sidebar */}
-        <div style={{ position: "sticky", top: 24 }}>
+        <div className="docs-nav" style={{ position: "sticky", top: 24 }}>
           <div className="glass-card" style={{ padding: 12, borderRadius: 16 }}>
             <div style={{ padding: "8px 16px 16px 16px", borderBottom: "1px solid var(--border-color)", marginBottom: 8 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", letterSpacing: "1px" }}>RESOURCES</div>
