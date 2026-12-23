@@ -674,7 +674,7 @@ export default React.memo(function RingkasanView({
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="card"
+        className="card insight-card"
         style={{ 
           marginBottom: 24, 
           background: "linear-gradient(90deg, var(--bg-card) 0%, var(--bg-hover) 100%)",

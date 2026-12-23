@@ -262,10 +262,6 @@ h3 {
     padding: 16px;
   }
 
-  .mobile-header {
-    display: flex;
-  }
-
   .desktop-only,
   .hide-on-mobile {
     display: none !important;

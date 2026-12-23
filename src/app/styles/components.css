@@ -2236,3 +2236,40 @@ div#driver-page-overlay {
     transform: translate(0, 0) scale(1);
   }
 }
+
+/* Tampilan HP. Ditaruh di akhir supaya menang atas aturan dasar di atas. */
+@media (max-width: 768px) {
+  .mobile-header {
+    display: flex;
+  }
+
+  /* ikon bahasa sudah ada di mobile-header */
+  .header-actions {
+    flex-wrap: wrap;
+  }
+
+  .header-actions > :first-child {
+    display: none !important;
+  }
+
+  .insight-card {
+    flex-wrap: wrap;
+  }
+
+  .insight-card > button {
+    width: 100%;
+  }
+
+  .login-shell {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .login-hero {
+    display: none !important;
+  }
+
+  .login-form-pane {
+    padding: 80px 24px 24px !important;
+  }
+}

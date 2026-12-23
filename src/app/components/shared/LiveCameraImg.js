@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { APP_CONFIG } from "../../config/appConfig";
+import { TOKEN_STORAGE_KEY, cameraSrc } from "../../utils/session.mjs";
 
 /**
  * Camera stream <img> with an explicit offline state. Previously a failed
@@ -58,7 +60,7 @@ export default function LiveCameraImg({ src, style }) {
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
       key={retryKey}
-      src={src}
+      src={cameraSrc(src, APP_CONFIG.apiBaseUrl, typeof window === "undefined" ? "" : localStorage.getItem(TOKEN_STORAGE_KEY))}
       alt=""
       style={style}
       onError={() => setFailed(true)}

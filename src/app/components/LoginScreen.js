@@ -24,7 +24,7 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-page)', position: 'relative' }}>
+    <div className="login-shell" style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg-page)', position: 'relative' }}>
       <button
         type="button"
         onClick={toggleTheme}
@@ -51,7 +51,7 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
         <ThemeIcon size={18} />
       </button>
 
-      <div style={{
+      <div className="login-hero" style={{
         flex: 1,
         borderRight: '1px solid var(--border-color)',
         display: 'flex',
@@ -118,7 +118,7 @@ export default function LoginScreen({ loginForm, setLoginForm, handleLogin, hand
         </div>
       </div>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, background: 'var(--bg-page)' }}>
+      <div className="login-form-pane" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, background: 'var(--bg-page)' }}>
         <div style={{ width: '100%', maxWidth: 360 }}>
           <h1 style={{ fontSize: 26, fontWeight: 600, color: 'var(--text-main)', letterSpacing: 0, marginBottom: 8 }}>
             Masuk dengan aman
