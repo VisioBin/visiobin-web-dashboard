@@ -5,6 +5,8 @@ import {
   averageInferenceMs,
   deriveAiExplanation,
   deriveSystemState,
+  earliestFullTime,
+  formatForecastTime,
   groupClassificationsByDay,
   hasChartFallbackData,
   hasClassificationData,
@@ -20,6 +22,16 @@ import { dispatchWsMessage, getReconnectDelay } from "../src/app/utils/reconnect
 import { DEFAULT_RUNTIME_CONFIG, mergeRuntimeConfig } from "../src/app/utils/runtimeConfig.mjs";
 
 assert.deepEqual(mapVolumeHistory([]), []);
+
+const soon = "2026-12-24T03:47:00Z";
+const later = "2026-12-26T03:47:00Z";
+assert.equal(earliestFullTime(null), null);
+assert.equal(earliestFullTime({ estimated_full_organic: null, estimated_full_inorganic: later }), later);
+assert.equal(earliestFullTime({ estimated_full_organic: later, estimated_full_inorganic: soon }), soon);
+assert.equal(formatForecastTime(null, "id"), null);
+assert.match(formatForecastTime(later, "id"), /2[56] Des/);
+assert.match(formatForecastTime(later, "en"), /Dec 2[56]/);
+
 assert.deepEqual(
   mapVolumeHistory([
     { hour: "08:00", volume: 42.5 },

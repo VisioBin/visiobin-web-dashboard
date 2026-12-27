@@ -18,6 +18,8 @@ import "driver.js/dist/driver.css";
 import {
   hasClassificationData,
   deriveAiExplanation,
+  earliestFullTime,
+  formatForecastTime,
   mapDailyStats,
   mapVolumeHistory,
 } from '../utils/realDataTransforms.mjs';
@@ -312,12 +314,6 @@ function getBinLevel(bin) {
   return Math.round(bin.volume_pct ?? bin.volume_total_pct ?? Math.max(organic, inorganic));
 }
 
-function formatForecastTime(forecast) {
-  const value = forecast?.estimated_full_organic || forecast?.estimated_full_inorganic;
-  if (!value) return null;
-  return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
 function OperationalDashboardMode({
   summary,
   alerts,
@@ -336,7 +332,7 @@ function OperationalDashboardMode({
     const status = String(bin.status || bin.connection_status || "").toLowerCase();
     return status.includes("offline") || status.includes("inactive") || status.includes("nonaktif");
   });
-  const nextPickup = formatForecastTime(forecast);
+  const nextPickup = formatForecastTime(earliestFullTime(forecast), locale);
   const latestAlert = (alerts || []).find((alert) => !alert.is_read) || (alerts || [])[0];
   const isID = locale === "id";
 
@@ -878,7 +874,7 @@ export default React.memo(function RingkasanView({
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8, lineHeight: 1.4 }}>
             {forecast?.estimated_full_organic 
-              ? t('pred_full', { time: new Date(forecast.estimated_full_organic).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) })
+              ? t('pred_full', { time: formatForecastTime(forecast.estimated_full_organic, locale) })
               : t('waiting_data')}
           </div>
         </motion.div>
