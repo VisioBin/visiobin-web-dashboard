@@ -215,3 +215,21 @@ export function getBinLevel(bin = {}) {
 export function hasChartFallbackData(points = []) {
   return points.some((point) => Object.values(point).some((value) => toNumber(value) > 0));
 }
+
+/** The compartment that fills first decides when the bin must be picked up. */
+export function earliestFullTime(forecast) {
+  const times = [forecast?.estimated_full_organic, forecast?.estimated_full_inorganic].filter(Boolean);
+  return times.sort((a, b) => new Date(a) - new Date(b))[0] ?? null;
+}
+
+/** Forecasts can be days away, so the date is part of the label. */
+export function formatForecastTime(value, locale) {
+  if (!value) return null;
+  return new Date(value).toLocaleString(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

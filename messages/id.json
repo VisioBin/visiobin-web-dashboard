@@ -63,7 +63,7 @@
     "classifications_from": "dari {count} klasifikasi",
     "est_full": "Estimasi Penuh",
     "hours": "jam",
-    "pred_full": "Prediksi penuh pada pukul {time}",
+    "pred_full": "Prediksi penuh pada {time}",
     "waiting_data": "Menunggu data telemetri...",
     "vision_engine": "Mesin Visi AI",
     "bin_reservoir": "Reservoir Tempat Sampah",
